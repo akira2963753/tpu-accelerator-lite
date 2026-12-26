@@ -9,7 +9,7 @@
 ******************************************************************************/
 `include "define.vh"
 
-module CHIP_TOP (
+module TOP (
     input logic clk,
     input logic rst_n,
 

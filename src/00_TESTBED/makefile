@@ -4,12 +4,12 @@
 # Run simulation from src/01_RTL.
 # Run synthesis from src/02_SYN.
 #======================================================
-.PHONY: gen_suite check_replay prepare_vectors rtl_regress model_check model_compile model_emit model_replay rtl_mnist resnet_export resnet_compile resnet_emit resnet_replay resnet_evaluate rtl_resnet_block vcs_rtl vcs_rtl_dump vcs_gate syn clean
+.PHONY: gen_suite check_replay prepare_vectors rtl_regress model_check model_compile model_emit model_replay rtl_mnist resnet_export resnet_compile resnet_emit resnet_replay resnet_evaluate rtl_resnet_block vcs_rtl vcs_rtl_dump vcs_gate vcs_post syn clean
 
 #======================================================
 #              Set your desired file names
 #======================================================
-top_design=CHIP_TOP
+top_design=CHIP
 source_file="file.f"
 TIMESCALE="-timescale=1ns/1ps"
 syn_tcl="syn16.tcl"
@@ -111,6 +111,9 @@ vcs_rtl_dump:
 
 vcs_gate:
 	${VCS_GATE}
+
+vcs_post:
+	${VCS_GATE} +define+POST
 
 syn:
 	${DC_shell}

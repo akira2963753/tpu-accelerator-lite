@@ -62,10 +62,13 @@ module TPU (
     logic [`A_BW-1:0] ds_activation_o;
     logic [`AMASK_BW-1:0] active_amask;
     logic [`ARRAY_S-1:0] activation_mask_row;
+    logic [`ARRAY_S-1:0] activation_mask_q;
+    logic activation_valid_q;
     logic [`ARRAY_S-1:0] ds_activation_mask;
     logic [`PSUM_BW-1:0] rsa_psum;
     logic [`ARRAY_S*`ACC_W-1:0] acc_o;
     logic [`A_BW-1:0] op_data;
+    logic [`A_BW-1:0] store_data;
     logic [`R_BW-1:0] op_r_data;
     logic [`R_BW-1:0] ub_r_data;
 
@@ -79,8 +82,8 @@ module TPU (
     logic [`ACT_MODE_W-1:0] act_mode_q;
 
     assign wmem_mem_addr = (wmem_we)? wpu_wmem_addr : wmem_addr;
-    assign ub_data_i = (r_load && !r_from_ub)? op_data : a_data;
-    assign activation_row = (activation_valid)? ub_data_o : 0;
+    assign ub_data_i = (a_ready)? a_data : store_data;
+    assign activation_row = (activation_valid_q)? ub_data_o : 0;
 
     always_ff @(posedge clk or negedge rst_n) begin : RESULT_OUTPUT
         if(!rst_n) r_data <= 0;
@@ -110,8 +113,21 @@ module TPU (
         end
     end
 
+    // activation_valid leads the UB data by one cycle
+    always_ff @(posedge clk or negedge rst_n) begin : ACTIVATION_ALIGN
+        if(!rst_n) begin
+            activation_valid_q <= 1'b0;
+            activation_mask_q <= '0;
+        end
+        else begin
+            activation_valid_q <= activation_valid;
+            activation_mask_q <= activation_mask_row;
+        end
+    end
+
     generate
         for(genvar i = 0; i < `ARRAY_S; i++) begin : OUTPUT_FORMAT
+            assign store_data[`A_W*i +: `A_W] = r_data[`R_W*(i+1)-1 -: `A_W];
             assign op_r_data[`R_W*i +: `R_W] = {op_data[`A_W*i +: `A_W], {(`R_W-`A_W){1'b0}}};
             assign ub_r_data[`R_W*i +: `R_W] = {ub_data_o[`A_W*i +: `A_W], {(`R_W-`A_W){1'b0}}};
         end
@@ -174,6 +190,7 @@ module TPU (
 
     WMEM_Wrapper u_WMEM_Wrapper (
         .clk(clk),
+        .rst_n(rst_n),
         .addr(wmem_mem_addr),
         .data_i(wpu_rweight),
         .en(wmem_en),
@@ -183,6 +200,7 @@ module TPU (
 
     UB_Wrapper u_UB_Wrapper (
         .clk(clk),
+        .rst_n(rst_n),
         .addr(ub_addr),
         .data_i(ub_data_i),
         .en(ub_en),
@@ -194,7 +212,7 @@ module TPU (
         .clk(clk),
         .rst_n(rst_n),
         .activation_i(activation_row),
-        .valid_i(activation_mask_row),
+        .valid_i(activation_mask_q),
         .skew_en(skew_en),
         .activation_o(ds_activation_o),
         .valid_o(ds_activation_mask)
@@ -227,6 +245,8 @@ module TPU (
     );
 
     OP u_OP (
+        .clk(clk),
+        .rst_n(rst_n),
         .quant_mult(qmult_q),
         .quant_shift(qshift_q),
         .act_mode(act_mode_q),

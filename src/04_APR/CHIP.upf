@@ -1,0 +1,15 @@
+create_supply_net VSS
+create_supply_net VDD
+create_supply_net VDDPST
+
+create_supply_set SPPLYSET -function {power VDD} -function {ground VSS}
+
+create_power_domain PD_CHIP -supply {primary SPPLYSET}
+
+create_supply_port VDD -domain PD_CHIP -direction in
+create_supply_port VDDPST -domain PD_CHIP -direction in
+create_supply_port VSS -domain PD_CHIP -direction in
+
+connect_supply_net VSS -ports {VSS}
+connect_supply_net VDD -ports {VDD}
+connect_supply_net VDDPST -ports {VDDPST}

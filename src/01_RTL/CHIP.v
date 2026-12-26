@@ -41,21 +41,56 @@ module CHIP (
     wire ioc_host_out_valid, ioc_host_out_ready;
     wire ioc_busy, ioc_done;
 
+    wire core_rst_n;
+    wire [7:0] core_data_i;
+    wire [1:0] core_type;
+    wire core_valid, core_ready;
+    wire [7:0] core_data_o;
+    wire core_out_valid, core_out_ready;
+    wire core_busy, core_done;
+
     //=============================================================
     //                         Core Instance
     //=============================================================
-    CHIP_TOP u_CHIP_TOP (
+    TOP u_TOP (
+        .clk(ioc_clk),
+        .rst_n(core_rst_n),
+        .host_data_i(core_data_i),
+        .host_type(core_type),
+        .host_valid(core_valid),
+        .host_ready(core_ready),
+        .host_data_o(core_data_o),
+        .host_out_valid(core_out_valid),
+        .host_out_ready(core_out_ready),
+        .busy(core_busy),
+        .done(core_done)
+    );
+
+    //=============================================================
+    //                        IO Registers
+    //=============================================================
+    IO_REG u_IO_REG (
         .clk(ioc_clk),
         .rst_n(ioc_rst_n),
-        .host_data_i(ioc_host_data_i),
-        .host_type(ioc_host_type),
-        .host_valid(ioc_host_valid),
-        .host_ready(ioc_host_ready),
-        .host_data_o(ioc_host_data_o),
-        .host_out_valid(ioc_host_out_valid),
-        .host_out_ready(ioc_host_out_ready),
-        .busy(ioc_busy),
-        .done(ioc_done)
+        .pad_valid(ioc_host_valid),
+        .pad_type(ioc_host_type),
+        .pad_data_i(ioc_host_data_i),
+        .pad_out_ready(ioc_host_out_ready),
+        .core_ready(core_ready),
+        .core_out_valid(core_out_valid),
+        .core_data_o(core_data_o),
+        .core_busy(core_busy),
+        .core_done(core_done),
+        .core_rst_n(core_rst_n),
+        .pad_ready(ioc_host_ready),
+        .pad_out_valid(ioc_host_out_valid),
+        .pad_data_o(ioc_host_data_o),
+        .pad_busy(ioc_busy),
+        .pad_done(ioc_done),
+        .core_valid(core_valid),
+        .core_type(core_type),
+        .core_data_i(core_data_i),
+        .core_out_ready(core_out_ready)
     );
 
     //=============================================================
