@@ -287,8 +287,6 @@ tpu-accelerator-lite/
 - One 32 × 32 × 32 `GEMM` tile takes 105 cycles, so the array reaches about 30% of its peak throughput during `GEMM`.
 - The 8-bit host bus needs 1,024 beats to load one weight tile, about ten times the length of a `GEMM` tile, so performance depends on how often loaded tiles are reused.
 - Commands run one at a time. There is no command queue or overlap between loading and computing.
-- Timing sign-off uses IC Compiler II only, and post-layout simulation with minimum delays has not been run.
-- Setup and hold are clean, but 21 tie-cell nets still exceed the maximum capacitance limit, and one SRAM clock pin exceeds the maximum transition limit by less than 5 ps.
 
 ## References
 
