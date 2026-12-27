@@ -34,6 +34,81 @@
 ## I. Prepare ndm
 在先進製程中，IC Compiler II 不在吃 db 檔，而是改成 ndm 檔，因此我們必須要把所有的 db 檔都轉成 ndm 檔，包括 stdcell、stdio 以及 sram。
 
+一個 ndm 裡面同時有 timing 和 physical 的資料，所以轉換時要準備三種檔案 :
+
+| 檔案 | 提供什麼 |
+| :--- | :--- |
+| `.db` | Timing 和 power，每個 PVT corner 一個檔 |
+| `.lef` | Cell 的外框、pin 的位置、不能繞線的區域 |
+| `.tf` | Technology file，定義金屬層和 site |
+
+轉換用的工具是 **Library Manager (`lm_shell`)**，不是在 `icc2_shell` 裡面做。我們一共跑三支腳本，得到四個 ndm :
+
+| 資料夾 | 腳本 | 讀入的 `.lef` | 產生的 ndm |
+| :--- | :--- | :--- | :--- |
+| `db2ndm` | `create_ndm_stdcell.tcl` | StdCell | `N16ADFP_StdCell.ndm` |
+| `db2ndm` | `create_ndm_stdio.tcl` | StdIO, BondPad | `N16ADFP_StdIO.ndm`, `ADFP_stdIO_physical_only.ndm` |
+| `sram2ndm` | `sram_db2ndm.tcl` | SRAM | `sram.ndm` |
+
+三支腳本都讀 5 個 corner 的 `.db` : ss 0.72V、ff 0.88V 各有 125°C 和 -40°C，再加上 tt 0.8V 25°C。
+
+> [!NOTE]
+> **為什麼 stdio 會產生兩個 ndm ?**
+>
+> Bond pad (bump) 只有 `.lef`，沒有 `.db`，因為它只是一塊金屬，沒有 timing。Library Manager 會把這種只有 physical 的 cell 另外放進 `ADFP_stdIO_physical_only.ndm`。**02 放 bump 會用到，`create_lib` 時不能漏掉。**
+
+### SRAM 的轉換
+SRAM 最單純，一個 workspace 就對應一個 ndm，流程就是建立 workspace、讀檔、檢查、輸出 :
+```tcl
+create_workspace -flow normal -technology $TECH_FILE SRAM_WORKSPACE
+
+read_db $DB_FILES
+read_lef $LEF_FILE
+
+check_workspace
+commit_workspace -output "./sram.ndm"
+report_lib ./sram.ndm
+```
+這支腳本用的是相對路徑，所以要先把 `.tf`、`.lef` 和 5 個 `.db` 複製到 `sram2ndm` 裡面。
+
+### StdCell 與 StdIO 的轉換
+這兩支腳本幾乎一樣，只差在讀入的檔案。它們用的是 `exploration` flow，讓工具自己分組，再一次產生所有的 ndm :
+```tcl
+create_workspace -scale_factor 10000 -flow exploration \
+    -technology N16ADFP_APR_ICC2_11M.10a_addPW.tf ADFP_stdIO
+
+# 設定每一層的 routing_direction、track_offset 以及 site (跟 01 的設定一樣)
+
+read_db { ... }
+read_lef -convert_sites {{core unit}} -cell_boundary by_cell_size { ... }
+
+group_libs
+process_workspaces -check_options "-allow_missing"
+sh mv *.ndm icc2_cell_lib
+```
+- `-convert_sites {{core unit}}` : `.lef` 裡的 site 叫 `core`，technology file 裡叫 `unit`，要換成同一個名字，cell 才擺得上 row。
+- `group_libs` : 把同一組 cell 的不同 corner 合成一個 ndm，名字取 `.db` 檔名共同的開頭，所以會叫做 `N16ADFP_StdCell`。
+- `-allow_missing` : `.db` 和 `.lef` 的 cell 沒有完全對上時，還是繼續做。
+
+這裡用的 `.tf` 是 `db2ndm` 裡的 `_addPW` 版本，跟 01 `create_lib` 用的不是同一個檔案。
+
+### 執行與檢查
+```tcl
+# 先在 terminal 進到 db2ndm，打 lm_shell 開啟工具
+source create_ndm_stdcell.tcl
+```
+腳本最後一行是 `exit`，跑完會自動離開，所以 stdio 要重新開一次 `lm_shell` 再 `source create_ndm_stdio.tcl`。StdIO 那次只花了 17 秒。
+
+跑完看 `lm_output.txt`，要有這兩行，而且沒有 `Error`。以 StdIO 為例，兩個 ndm 都成功就是 `2/2` :
+```
+Workspace check succeeded!
+Information: 2/2 workspaces processed successfully (LMUI-044)
+```
+
+`lm_output.txt` 每次執行都會重寫，所以 stdcell 跑完要先看過，再跑 stdio。
+
+最後把 `icc2_cell_lib` 裡的三個和 `sram2ndm` 的 `sram.ndm` 複製到 APR 資料夾的 `NDM/`。ndm 是資料夾，要用 `cp -r`。只要製程檔案沒有換，**這一步只需要做一次**，之後的 APR 都可以直接用。
+
 ---
 ## II. IO Pad
 對我們合成完的 design 進行 IO Pad 的包裝，而在 ADFP 中，我們只會有下面兩種 IO Pad (1) PDCDG_V (2) PDCDG_H，基本上來說，只要我們看到 V 就代表了這個 pin 要放在上下，而 H 則是放在左右兩側，整個流程中都是固定這樣的邏輯。
@@ -248,7 +323,7 @@ opad_done
 | `mcmm/CHIP.sdc` | 清理過的 SDC | `02_SYN/Netlist/CHIP_syn.sdc`，見 III |
 | `mcmm/CHIP.mcmm.tcl` | 建立 mode, corner, scenario | 自己寫，見 IV |
 | `mcmm/CHIP.corner_max.tcl`, `CHIP.corner_min.tcl` | 每個 corner 的 PVT, RC, derate | 自己寫，見 IV |
-| `NDM/` | 4 個 reference library | 見 VII |
+| `NDM/` | 4 個 reference library | 見 I |
 | `script/`, `script/tcl/` | 01 ~ 10 的腳本 | repo 的 `src/04_APR/script` |
 
 > [!WARNING]
@@ -283,19 +358,23 @@ set COL /usr/cad/ADFP/Executable_Package/Collaterals
 
 | IP | 用途 | 路徑 (`$COL/IP/...`) | 哪一步用 |
 | :---: | :--- | :--- | :---: |
-| StdCell | Timing (.db, CCS) | `stdcell/N16ADFP_StdCell/CCS/` | 合成 |
+| StdCell | Timing (.db, CCS) | `stdcell/N16ADFP_StdCell/CCS/` | 合成, 轉 ndm |
 | | Verilog model | `stdcell/N16ADFP_StdCell/VERILOG/N16ADFP_StdCell.v` | Gate-sim, Post-sim |
+| | LEF | `stdcell/N16ADFP_StdCell/LEF/lef/N16ADFP_StdCell.lef` | 轉 ndm |
 | | GDS | `stdcell/N16ADFP_StdCell/GDS/N16ADFP_StdCell.gds` | 07 |
 | | SPICE | `stdcell/N16ADFP_StdCell/SPICE/` | 09 |
-| IO pad | Timing (.db, NLDM) | `stdio/N16ADFP_StdIO/NLDM/` | 合成 |
+| IO pad | Timing (.db, NLDM) | `stdio/N16ADFP_StdIO/NLDM/` | 合成, 轉 ndm |
 | | Verilog model | `stdio/N16ADFP_StdIO/VERILOG/N16ADFP_StdIO.v` | Gate-sim, Post-sim |
+| | LEF | `stdio/N16ADFP_StdIO/LEF/N16ADFP_StdIO.lef` | 轉 ndm |
 | | GDS | `stdio/N16ADFP_StdIO/GDS/N16ADFP_StdIO.gds` | 07 |
 | | SPICE | `stdio/N16ADFP_StdIO/SPICE/` | 09 |
-| SRAM | Timing (.db, NLDM) | `sram/N16ADFP_SRAM/NLDM/` | 合成 |
+| SRAM | Timing (.db, NLDM) | `sram/N16ADFP_SRAM/NLDM/` | 合成, 轉 ndm |
 | | Verilog model | `sram/N16ADFP_SRAM/VERILOG/N16ADFP_SRAM_100a.v` | Gate-sim, Post-sim |
+| | LEF | `sram/N16ADFP_SRAM/LEF/N16ADFP_SRAM_100a.lef` | 轉 ndm |
 | | GDS | `sram/N16ADFP_SRAM/GDS/N16ADFP_SRAM_100a.gds` | 07 |
 | | SPICE | `sram/N16ADFP_SRAM/SPICE/` | 09 |
-| Bond pad | GDS (bump 用的 cell) | `bondpad/N16ADFP_BondPad/GDS/N16ADFP_BondPad.gds` | 07 |
+| Bond pad | LEF (bump 用的 cell) | `bondpad/N16ADFP_BondPad/LEF/N16ADFP_BondPad.lef` | 轉 ndm |
+| | GDS | `bondpad/N16ADFP_BondPad/GDS/N16ADFP_BondPad.gds` | 07 |
 
 DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/sim_ver/`。
 
@@ -305,13 +384,10 @@ DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/s
 | :--- | :--- |
 | `N16ADFP_StdCell.ndm` | Standard cell |
 | `N16ADFP_StdIO.ndm` | IO pad, power pad |
-| `ADFP_stdIO_physical_only.ndm` | 沒有邏輯功能的 IO cell (看名稱判斷) |
+| `ADFP_stdIO_physical_only.ndm` | Bond pad (bump)，只有 physical |
 | `sram.ndm` | SRAM |
 
-> [!NOTE]
-> **還沒確認**
->
-> `Desktop/tpu/` 裡的 `db2ndm`, `sram2ndm` 看名稱是用來把 `.db` 轉成 NDM 的資料夾，內容我沒有打開過，**不要刪**。
+這四個怎麼產生的，見 I。
 
 ### Project (`~/Desktop/tpu`)
 
@@ -324,6 +400,8 @@ DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/s
 | `04_APRv2` | **最新的 APR**，library `CHIP`，最後的 block 是 `fill3`，GDS 是 `CHIP_F3.gds` |
 | `04_APR` | 舊版 (`CHIP_R4`)，bump 間距沒過 DRC，留著對照 |
 | `05_POST` | Post-sim，跑 `05_run` |
+| `db2ndm` | 轉 StdCell 和 StdIO 的 ndm，結果在 `icc2_cell_lib/` |
+| `sram2ndm` | 轉 SRAM 的 ndm |
 
 > [!WARNING]
 > **ICV 要在 tcsh 裡跑**
