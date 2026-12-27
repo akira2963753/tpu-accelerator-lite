@@ -2,7 +2,7 @@
 
 TPU-Lite is a 32 × 32 weight-stationary systolic array accelerator [1], [5] that computes with reduced-precision operands. Each 8-bit weight is stored as a 5-bit code, so every processing element needs only a 5 × 5 multiplier.
 
-This repository contains the RTL, a Python compiler and bit-true model, and the verification environment. The design has also been taken through synthesis and place and route in a 16 nm FinFET process. The scripts, reports, and layout are not included because they depend on foundry data.
+This repository contains the RTL, a Python compiler and bit-true model, and the verification environment. The design has also been taken through synthesis and place and route in a 16 nm FinFET process. The scripts and reports are not included because they depend on foundry data.
 
 <div align="center">
 
@@ -148,6 +148,17 @@ All four networks stay within 0.2 points of FP32.
 The compiler truncates weights to 8 bits instead of rounding them. The fixed 1 in the RPE stands for the average of the dropped bits [4], so rounding first would shift every weight up by about half an LSB. With rounding, ResNet-18 falls to 66.69% and AlexNet to 31.31%, because most of their weights are close to 0.
 
 The MLP was also evaluated with the full bit-true hardware model, which adds 4-bit activations, integer requantization, and accumulator widths. It reaches **97.46%**, 0.52 points below FP32.
+
+### Layout
+
+The final layout in IC Compiler II, with routing and metal fill hidden:
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figure/layout_dark.png">
+  <img src="figure/layout.png" alt="Final chip layout with the unified buffer, weight memory, standard cells, I/O pads, and bumps marked" width="800">
+</picture>
+</div>
 
 ### Area
 
