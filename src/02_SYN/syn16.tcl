@@ -11,24 +11,14 @@ set search_path    "/usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16A
                     $search_path .\
                     "
 
-set target_library "N16ADFP_StdCellff0p88v125c_ccs.db \
-                    N16ADFP_StdCellff0p88vm40c_ccs.db \
-                    N16ADFP_StdCellss0p72v125c_ccs.db \
-                    N16ADFP_StdCellss0p72vm40c_ccs.db \
-                    N16ADFP_StdCelltt0p8v25c_ccs.db \
-                    N16ADFP_StdIOff0p88v1p98v125c.db \
-                    N16ADFP_StdIOff0p88v1p98vm40c.db \
+# Only the slow corner: DC maps same-name cells to the first library listed, so a fast one here hides setup violations.
+set target_library "N16ADFP_StdCellss0p72v125c_ccs.db \
                     N16ADFP_StdIOss0p72v1p62v125c.db \
-                    N16ADFP_StdIOss0p72v1p62vm40c.db \
-                    N16ADFP_StdIOtt0p8v1p8v25c.db \
-                    N16ADFP_SRAM_ff0p88v0p88v125c_100a.db \
-                    N16ADFP_SRAM_ff0p88v0p88vm40c_100a.db \
                     N16ADFP_SRAM_ss0p72v0p72v125c_100a.db \
-                    N16ADFP_SRAM_ss0p72v0p72vm40c_100a.db \
-                    N16ADFP_SRAM_tt0p8v0p8v25c_100a.db \
                     "
 
-set link_library "* $target_library dw_foundation.sldb"
+# The fast corner is only linked, for the -min condition of set_operating_conditions.
+set link_library "* $target_library N16ADFP_StdCellff0p88v125c_ccs.db dw_foundation.sldb"
 set symbol_library "generic.sdb"
 set synthetic_library "dw_foundation.sldb"
 
