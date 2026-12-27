@@ -1,37 +1,25 @@
 #!/bin/sh
 # ICV LVS, stdcell / IO / SRAM compared as black boxes (the ADFP GDS and SPICE have pins but no transistors).
-# Run from 04_APR. Each command was run by hand in this order; the script as a whole has not been run.
-set -e
-
-GDS=CHIP_F5.gds
-VERILOG=CHIP_pr_lvs.v
+# Run from the APR folder after 08: sh script/09_lvs.sh CHIP_F1.gds
+GDS=$1
 COLLATERALS=/usr/cad/ADFP/Executable_Package/Collaterals
 LVS=$COLLATERALS/Tech/LVS/N16ADFP_LVS_ICV
 IP=$COLLATERALS/IP
-RUNSET=$LVS/MAIN_DECK/N16ADFP_LVS_ICV
 
-# The runset looks for unit.cdl and DFM/ in the run directory
-new_run() {
-    mkdir -p "$1"
-    ln -sfn $LVS/unit.cdl "$1/unit.cdl"
-    ln -sfn $LVS/MAIN_DECK/DFM "$1/DFM"
-}
-
-# run_lvs <run_dir> [extra icv options]
+# run_lvs <run_dir> [extra icv options]; the runset looks for unit.cdl and DFM/ in the run directory
 run_lvs() {
     dir=$1
     shift
-    (cd "$dir" && icv -i ../../$GDS -f GDSII -c CHIP -s CHIP.nt -sf ICV -stc CHIP \
-        -host_init 24 "$@" -vue $RUNSET > run.log 2>&1)
+    ln -sfn $LVS/unit.cdl $dir/unit.cdl
+    ln -sfn $LVS/MAIN_DECK/DFM $dir/DFM
+    (cd $dir && icv -i ../../$GDS -f GDSII -c CHIP -s CHIP.nt -sf ICV -stc CHIP \
+        -host_init 12 "$@" -vue $LVS/MAIN_DECK/N16ADFP_LVS_ICV > run.log 2>&1)
 }
-
-new_run icv/lvs
-new_run icv/lvs3
-new_run icv/lvs4
+mkdir -p icv/lvs icv/lvs3 icv/lvs4
 
 # 1. Verilog + SPICE -> ICV netlist.
 #    -verilog-b1 VDD merges every supply1 net into VDD, so VDDPST must not stay declared as supply1.
-sed '/^supply1 VDDPST/d' $VERILOG > icv/lvs3/l.v
+sed '/^supply1 VDDPST/d' CHIP_pr_lvs.v > icv/lvs3/l.v
 (cd icv/lvs3 && icv_nettran \
     -sp $IP/stdcell/*/SPICE/* $IP/stdio/*/SPICE/* $IP/sram/*/SPICE/* $LVS/source.added \
     -verilog l.v -verilog-b1 VDD -verilog-b0 VSS \

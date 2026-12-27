@@ -1,7 +1,9 @@
 # pads and fillers have VDDPST pins that connect_pg_net does not know
 connect_supply_net VDDPST -ports [get_object_name [get_pins -physical_context */VDDPST]]
 connect_pg_net
-set_pad_voltage
+# IO pad supply is 1.8 V +/-10%; connect_pg_net clears it
+set_voltage 1.62 -corners max -object_list VDDPST
+set_voltage 1.98 -corners min -object_list VDDPST
 report_pvt
 
 ###############################
@@ -55,7 +57,9 @@ set_pg_strategy Strategy_iopg_v2 -macros {core_power1 core_power2 core_power3 co
 set_pg_strategy Strategy_iopg_h2 -macros {core_power1 core_power2 core_power3 core_power4 core_power5 core_power6} -pattern {{name : iopg_pattern_h2}{nets : {VDD VSS}}} -extension {{{stop : 168.888}}}
 compile_pg -strategies {Strategy_iopg_v2 Strategy_iopg_h2}
 
-save_step before_create_straps
+save_block
+save_block -as CHIP:before_create_straps.design
+save_lib
 
 ####################################
 # create power straps
@@ -76,17 +80,19 @@ foreach x {409.240 562.456 788.248 812.440 941.464 1005.976 1030.168 1255.960 13
         create_pg_strap -layer $l -direction vertical -width 1.000 -net VDD -start $x -stop $x -extend_low core -extend_high core -tag vddfix
     }
 }
-check_pg_conn
+check_pg_connectivity -nets {VDD VSS} -check_macro_pins all -check_std_cell_pins none
 
 # clean DRC at the SRAM edges; baseline is 66560 M4 spacings inside the SRAMs
-source $P/pg_fix.tcl
+source ./script/tcl/pg_fix.tcl
 check_pg_drc -ignore_std_cells
-find_strap          ;# 478 vias, 601 shapes
+find_strap          ;# 444 vias, 601 shapes
 del
-check_pg_conn
+check_pg_connectivity -nets {VDD VSS} -check_macro_pins all -check_std_cell_pins none
 check_pg_drc -ignore_std_cells
 
-save_step before_create_rails
+save_block
+save_block -as CHIP:before_create_rails.design
+save_lib
 
 ###############################
 # create power rails
@@ -101,17 +107,19 @@ set_pg_strategy power_rails -core -pattern {{name : rail_pattern}{nets : {VSS VD
 set_pg_strategy_via_rule via_rule_1_5 -via_rule {{{{existing : ring}{nets : {VDD VSS}}{layers : {M1 M2 M3 M4 M5 M6 M7 M8}}}{via_master : default}}{{{existing : strap}{nets : {VDD VSS}}{layers : {M1 M2 M3 M4 M5}}}{via_master : default}}}
 compile_pg -strategies power_rails -via_rule via_rule_1_5
 
-check_pg_conn
+check_pg_connectivity -nets {VDD VSS} -check_macro_pins all -check_std_cell_pins none
 check_pg_drc -ignore_std_cells
 find_rail1          ;# 970 VIA1
 del
 check_pg_drc -ignore_std_cells
 find_rail2          ;# 970 VIA1, 2910 M2 shapes
 del
-check_pg_conn
+check_pg_connectivity -nets {VDD VSS} -check_macro_pins all -check_std_cell_pins none
 check_pg_drc -ignore_std_cells
 
-save_step pns
+save_block
+save_block -as CHIP:pns.design
+save_lib
 
 ###############################
 # M9/M10 mesh: halves the IR drop
@@ -121,8 +129,10 @@ set_pg_strategy Strategy_9_10 -core -pattern {{name : mesh_pattern_9_10}{nets : 
 set_pg_strategy_via_rule via_rule_9_10 -via_rule {{{{existing : ring}{nets : {VDD VSS}}{layers : {M8}}}{via_master : default}}{{{existing : strap}{nets : {VDD VSS}}{layers : {M8}}}{via_master : default}}}
 compile_pg -strategies Strategy_9_10 -via_rule via_rule_9_10
 
-check_pg_conn
+check_pg_connectivity -nets {VDD VSS} -check_macro_pins all -check_std_cell_pins none
 check_pg_missing_vias -nets {VDD VSS}   ;# 24 on VDD VIA5
-check_pg_drc -ignore_std_cells
+check_pg_drc -ignore_std_cells          ;# 66560, all M4 inside the SRAMs
 
-save_step pns_m9m10
+save_block
+save_block -as CHIP:pns_m9m10.design
+save_lib

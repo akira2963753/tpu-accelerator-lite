@@ -1,5 +1,5 @@
 # shared settings and helpers, sourced first by every step
-set LIB CHIP_R4
+set LIB CHIP
 set P ./script/tcl
 set_host_options -max_cores 8
 

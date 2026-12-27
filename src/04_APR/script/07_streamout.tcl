@@ -1,12 +1,10 @@
-source ./script/tcl/common.tcl
-
-# continues from the open dfm block
-source $P/create_chip_boundary_icc2.tcl
-save_step stream
-
+# Continues from the open block. usage: set GDS CHIP.gds; source ./script/07_streamout.tcl
 set COLLATERALS /usr/cad/ADFP/Executable_Package/Collaterals
 
-# project copy of the layer map plus the chip boundary; write_gds has to use this copy
+# first time only: die outline on 108;250, and a project copy of the layer map with that layer
+if {[sizeof_collection [get_layers -quiet CUSTOM_CB]] == 0} {
+    source ./script/tcl/create_chip_boundary_icc2.tcl
+}
 if {![file exists stream_out_map]} {
     file copy $COLLATERALS/Tech/APR/N16ADFP_APR_ICC2/N16ADFP_APR_ICC2_Gdsout_11M.10a.map stream_out_map
     file attributes stream_out_map -permissions u+w
@@ -21,4 +19,4 @@ write_gds -merge_files [list \
     $COLLATERALS/IP/stdio/N16ADFP_StdIO/GDS/N16ADFP_StdIO.gds \
     $COLLATERALS/IP/bondpad/N16ADFP_BondPad/GDS/N16ADFP_BondPad.gds \
     $COLLATERALS/IP/sram/N16ADFP_SRAM/GDS/N16ADFP_SRAM_100a.gds \
-] -layer_map stream_out_map -units 1000 -long_names CHIP.gds
+] -layer_map stream_out_map -units 1000 -long_names $GDS

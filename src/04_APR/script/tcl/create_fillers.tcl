@@ -15,7 +15,5 @@ set_vt_filler_rule -vt_type {vtTypelvt vtTypelvt} -filler_cells [filler_list LVT
 create_vtcell_fillers
 
 # The first gap that breaks the minimum VT width rule stops the whole command, so look for
-# "skipping the location" in the log. In this run a 2-site gap sat between a 3-site LVT cell and
-# a 3-site SVT cell; making the SVT one LVT joins it to the next LVT cell.
-size_cell u_TOP_u_TPU_u_RSA/U17853 N16ADFP_StdCell/INVD1BWP20P90LVT
+# "skipping the location" in the log. To fix one, swap the SVT cell beside the gap to LVT.
 create_stdcell_fillers -lib_cells [filler_list LVT]

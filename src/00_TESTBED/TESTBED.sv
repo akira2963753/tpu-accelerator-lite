@@ -20,7 +20,7 @@ module TESTBED;
             $display("  [INFO] GATE-LEVEL SIMULATION START  ");
             $display("======================================");
             `ifdef POST
-                $sdf_annotate("../04_APR/CHIP_pr.sdf", u_dut, , ,"maximum");
+                $sdf_annotate("../04_APRv2/CHIP_pr.sdf", u_dut, , ,"maximum");
             `else
                 $sdf_annotate("../02_SYN/Netlist/CHIP_syn.sdf", u_dut, , ,"maximum");
             `endif

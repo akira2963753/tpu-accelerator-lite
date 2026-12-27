@@ -2,14 +2,14 @@
 
 工具：IC Compiler II W-2024.09-SP2，在 server 的 `04_APR` 逐行執行，不直接 source 整支腳本。
 
-**目前以 `CHIP_R4` 的 `fill5` 為準（2026-12-26），GDS 是 `CHIP_F5.gds`。** 下表是最後結果，各步驟的過程看後面的段落。重做之前先看「踩過的坑」。
+**目前以 `04_APRv2/CHIP` 的 `fill3` 為準（2026-12-27），GDS 是 `CHIP_F3.gds`。** 過程看「重排 bump」那一段。舊版 `04_APR/CHIP_R4`（`fill5`、`CHIP_F5.gds`）保留，它的 bump 間距沒過。重做之前先看「踩過的坑」。
 
 | 步驟 | 狀態 |
 |---|---|
 | 01–05 | 完成，1 GHz setup / hold 0 違反 |
 | 06 DFM、補 dummy | 完成 |
 | 07–08 輸出 | 完成 |
-| ICV DRC、天線 | 只剩 `CB2_FC.S.1` 1 個，已 waive；天線 0 |
+| ICV DRC、天線 | 都是 CLEAN，沒有 waive |
 | Post-sim 1 GHz | 28 / 28 通過（只跑 maximum） |
 | ICV LVS（cell 當黑盒子） | 元件、線、對外接腳全部對上；井區接腳無法比對，見 LVS 段落 |
 
@@ -1332,13 +1332,200 @@ ADFP 給的 stdcell、IO、SRAM 只有接腳，沒有電晶體，所以把 700 �
 | 改了繞線卻沿用舊 dummy | dummy 和新繞線對不上 | FEOL、BEOL dummy、`fix_feol.py`、合併、DRC、天線全部重做 |
 | 拿 `CHIP.gds` 當最終版 | 那是 15:18 修 DRC 之前的舊檔 | 用 `CHIP_F5.gds` |
 
+## 整理伺服器的 `04_APR`（2026-12-27，專案負責人同意）
+
+207 個項目、約 46 GB 整理成 23 個、約 10 GB。**前面段落提到的中間 block、舊 GDS 和舊 ICV 目錄，不在下面清單裡的都已經刪除。**
+
+| 位置 | 留下的東西 |
+|---|---|
+| `CHIP_R4` 的 block | `design_setup`、`die_init`、`before_pns`、`pns_m9m10`、`design_planning`、`placement`、`cts_pg`、`route2`、`dfm`、`drc6`、`fill5`、`CHIP` |
+| GDS | `CHIP_F5.gds` |
+| `icv/` | `f5`（FEOL dummy）、`b5`（BEOL dummy）、`d5`（DRC）、`a5`（天線）、`lvs3`、`lvs4` |
+| `log/` | 以前散在最外層的記錄、報告，還有 `q`、`q2`、`r3`、`r3log`、`r4` |
+
+- `pna_output` 已刪，要看 IR drop 就重跑。
+- `log/rm.t` 是刪掉的檔案和目錄清單，`log/mv.t` 是搬走的清單。
+- 之後的記錄一律寫進 `log/`，不要放最外層；每輪 DRC、LVS 完成後，把上一輪的 GDS 和 `icv/` 目錄列出來問過再刪。
+
+## 重排 bump：`04_APRv2` 的 `CHIP`（2026-12-27）
+
+為了修 `CB2_FC.S.1`，從 01 重做，netlist 不變，新的 library 是 `04_APRv2/CHIP`，原本的 `04_APR/CHIP_R4` 保留。
+
+| | `04_APR/CHIP_R4` | `04_APRv2/CHIP` |
+|---|---|---|
+| pitch | 120 µm | **150 µm** |
+| 開口 / 開口間距 | 60 / 60 µm | 60 / **90 µm**（剛好等於規則） |
+| 第一顆左下角 | 79.104 | 119.616 |
+| bump 數 | 196（14 × 14） | **121（11 × 11）** |
+| 有接 net / 空的 | 46 / 150 | 46 / 75（預計） |
+
+**在 server 的 `04_APRv2` 跑，由專案負責人自己執行。** 原本的 `04_APR`（`CHIP_R4`）不動。
+
+執行（在 `04_APRv2` 開新的 `icc2_shell`）：
+
+```tcl
+source ./script/01_design_setup.tcl
+source ./script/02_design_planning.tcl
+source ./script/tcl/bump_map.tcl
+```
+
+- 三支都在同一個 session 跑。01、02 只有 ICC2 的主要指令，不需要 `common.tcl`（03–08 還會用到），也不會自動檢查，跑完要自己看 log。
+- 正常的結果：`check_io_placement` 和 `check_finfet_grid` 都是 `No violation`；SRAM 160 顆；`find_strap` 印 `444 601`（舊 bump 排列時是 `478 601`），`find_rail1` 印 `970 0`，`find_rail2` 印 `970 2910`；浮接 0；PG DRC 66,560；VDD VIA5 缺 24 個。
+- `bump_map.tcl` 會產生 `rpt_icc2/bump_map.txt`，有每顆 bump 的名稱、net 和中心座標。
+- 04 的 `pg_bump.tcl` 和 05 的 `bump_power_pad.tcl` 已照這份清單重寫，見下面。
+- 空的 bump 少一半，IR drop 會變大，CTS 接上 bump 後要重看。
+
+**01、02 的結果（2026-12-27 00:52–01:20，整支腳本第一次在 ICC2 跑完，沒有 Error）：**
+
+| 項目 | 結果 |
+|---|---|
+| IO、FinFET 格點 | 都是 `No violation` |
+| Bump | 121 顆，46 顆有 net（訊號 26、電源 pad 20），75 顆空的；中心從 161.616 開始，每 150 µm 一顆 |
+| SRAM | 160 顆固定 |
+| 擺放 | 沒有漏擺的 cell，利用率 40.55%（扣掉 SRAM 和 keepout） |
+| 電源 | 浮接 0；PG DRC 66,560，全部是 M4；缺 via 為 VDD 24、VSS 0 |
+| PVT | 01 有 pad 電壓不符，`pns.tcl` 之後沒有 |
+| IR drop（只有 6 個電源 pad） | VDD 86.1 mV、VSS 89.5 mV |
+
+- bump 位置改變後，`place_io` 會把 pad 跟著移到新的 bump 旁邊。例如 `core_power2` 的 x 現在是 803.6–869.6，舊版約 770。後面寫死 pad 或 bump 座標的腳本都要重寫。
+- `find_strap` 從 478 變 444，推測是 `core_power1` 移動後，原本凸出 strap 的那條 via 不再出現；清完後 DRC 一樣是基準值。
+- `OPT-069`（SRAM 的 `WTSEL`、`RTSEL` 沒接 tie cell）還在，03 的 `add_tie.tcl` 之後要確認。
+
+有 net 的電源 bump（`default_bump_array_0_` 後面的編號）：`core_power1` 10_3、9_3；`core_power2` 10_5、9_5；`core_power3` 10_7、9_7；`core_power4` 0_6、1_7；`core_power5` 0_4、1_5；`core_power6` 0_2、1_3；`io_power1` 3_0、4_0；`io_power2` 10_1、9_1；`io_power3` 6_10、7_10；`io_power4` 0_8、1_8。
+
+**03（2026-12-27 02:19 開始，預估約 3 小時）：** 精簡版 `03_placement.tcl` 打進 server，md5 和本機相同，舊檔在 `04_APR/script`。開始前兩個 corner 的 PVT 都相符，setup uncertainty 0.14，`OPT-069` 沒有再出現。
+
+**04、05 的 bump 腳本（已重寫，還沒在 ICC2 跑過）：**
+
+| | 內容 |
+|---|---|
+| 空的 bump（`pg_bump.tcl`） | 71 顆接電源：VDD 35、VSS 36，棋盤格。`0_0`、`0_10`、`1_10`、`10_10` 下面沒有 M11，不接 |
+| 電源 pad 的 bump（`bump_power_pad.tcl`） | VDD 10、VSS 4、VDDPST 4（`3_0`、`10_1`、`7_10`、`0_8`）。`4_0`、`6_10` 不接 |
+| VDDPST 的 AP 線 | 用舊版線和 pad 中心的偏移換算。`io_power2` 在兩顆 bump 中間，要先往下再往旁邊，bump 斜邊的缺口直接補滿 |
+| bump 角落的 RV via | 八角形外的 via 當場刪掉，不用等 signoff DRC 再清 |
+
+- `04_cts.tcl` 改成精簡版，不用 `common.tcl`。最後的 IR drop 分析完會清掉供電點，才不會被 05 存進 block。
+- **03 結果（04:05 跑完，04:31 檢查，沒問題）：** 合法性 0 違規、VDD/VSS 浮接 0、壅塞 0.51%（舊版 0.52%）；setup −0.00 / 11 條，hold −0.03 / −2.18 / 274 條（舊版 206 條，CTS 後再修）；net DRC 57 條。
+  - `report_power` 是 790 mW，其中 `io_pad` 521 mW：這是 clock tree 還沒長出來，`ipad_clk` 直接推整條 clock net，工具把負載當成 1000 pF（1000 pF × 0.72² × 1 GHz ≈ 518 mW）。不是真的功耗，CTS 後再看。
+  - log 裡的 `MV-223`（bump `1_0` 沒有相關電源腳）舊版也有，不影響擺放。
+- **04 在 04:32 開始跑**（`source ./script/04_cts.tcl`，md5 相符）。
+- **04 結果（06:32 跑完，06:37 檢查，沒問題）：**
+
+| 項目 | 這次 | 舊版 |
+|---|---|---|
+| setup | −0.02 / −0.10 / 60 條 | −0.03 / −0.13 / 58 條 |
+| hold | −0.01 / −0.05 / 25 條 | −0.02 / −0.05 / 25 條 |
+| clock latency / skew | 0.77 / 0.30 | 0.78 / 0.32 |
+| PG DRC | 66,560（全是 M4） | 一樣 |
+| 空的 bump | VDD 35、VSS 36 顆接上 | VDD 70、VSS 71 |
+| IR drop | VDD 6.02 mV、VSS 7.64 mV | 5.17 / 5.25 mV |
+
+  - 加完 M11 後 VDD 多了 1 條浮接的線：最右邊的 M11 strap（x = 1578.552）下面沒有 VDD 的 M10，上面也沒有 bump（舊 pitch 剛好有 bump 接到它）。已移除，`pg_bump.tcl` 補上這一步。
+  - 優化中途 setup cost 會突然跳到幾百（這次 352，舊版 590），下一階段就降回 1 以下，不用停。
+- **05 在 06:37 開始跑**（`source ./script/05_route.tcl`）。
+
+| block | setup（最差／總和／條數） | hold | DRC | 天線 |
+|---|---|---|---|---|
+| `rt_auto`（07:09，繞線 27 分鐘） | −0.33 / −123.26 / 3,322 | −0.09 / −28.02 / 1,905 | 323 | 52 |
+| `ropt1`（07:36） | — | — | 109 | 166 |
+| `ropt2`（07:59） | −0.03 / −0.25 / 146 | −0.01 / −0.05 / 36 | — | 4 |
+| `ropt3`（08:16） | −0.01 / −0.02 / 32 | −0.01 / −0.01 / 16 | 90 | 4 |
+| `ropt4`（08:36） | −0.00 / −0.00 / 24 | −0.01 / −0.01 / 16 | 90 | 0 |
+| `ropt5`（08:47） | −0.00 / −0.00 / 24 | −0.01 / −0.01 / 16 | 89，加 `fpb*` 後 7 | 0 |
+| `ropt6`（09:13） | −0.01 / −0.03 / 9 | −0.00 / −0.00 / 2 | 3 | 0 |
+| `ropt7`（09:30） | −0.00 / −0.00 / 2 | 0 條 | 1 | 0 |
+| `ropt8`（09:42） | −1.6 ps / 2 條（`busy`、`host_data_o[6]`） | 0 條 | 1 | 0 |
+| **`route`（11:28）** | **0 條（最差約 +2.9 ps）** | **0 條（最差約 +2.0 ps）** | **0** | **0** |
+
+  - 26 條訊號 bump 都用 AP 接上，open 0。20 顆電源 pad 的 bump 照腳本接好，VDDPST 浮接 0，AP 線沒有碰到別的 net。
+  - `io_power2` 的補片原本 42 µm 高，`check_pg_drc` 多報 1 個 AP 最大寬度。改成 30 µm，腳本和 block 都已改，`route` 的 PG DRC 回到 66,560。
+- **手動 ECO（09:45–11:28，記錄在 `script/tcl/route_eco_v2.tcl`）**，`ropt8` 到 `route`：
+  - 先替 dummy metal 留餘量：餘量不到 10 ps 的路徑換 LVT（1,470 + 225 + 36 顆），142 條慢線旁邊各加一顆 `BUFFD8`。
+  - clock pad 後面的主幹加大兩顆（`ccd_setup_inst_118926`、`ZCTSINV_2678173_94457`），整片 clock 提早，8 條輸出從 −1.6 ps 變成 +22 ps 以上。輸入端會少掉同樣的量，所以輸入 pad 後面的長線加 `BUFFD8`。
+  - **hold 和 setup 餘裕都少的端點**：短路徑和關鍵路徑只在最後一級 XOR 會合，buffer 要加在短路徑進入的那支腳（setup 餘裕 750 ps），不能加在端點。
+  - 天線：245 µm 和 380 µm 的線，中間加 `BUFFD8`；分支很長時，再放一顆在驅動旁邊。
+  - 最後一個 M6 pitch 會沿同一個 track 平移，擋一格擋不完，要擋整段 track。加完禁止區要用 `route_detail -incremental true`，不要帶 `-initial_drc_from_input`，不然它看不到壓在禁止區上的線。
+  - `fix_hold` 原本每加一顆 buffer 就重算整片時序，幾百顆要跑好幾小時。改成先查完餘裕再一次加，一分鐘內做完。
+**06（2026-12-27 11:28–11:58）：** filler 補滿，DRC、擺放、浮接都是 0，缺 VIA5 24 個（跟以前一樣）。功耗 303 mW，IR drop VDD 5.50 mV、VSS 7.40 mV。存成 `dfm`。
+
+- 有一個洞 `create_stdcell_fillers` 補不進去（log 有 `skipping the location`），旁邊的 `U3742` 換成 LVT 再補一次就好。
+
+**Via 包覆（signoff DRC）：** `check_signoff` 找到 86 個 `M7.EN.31`，`fix_signoff` 後剩 8 個，再用 `move_via6` 搬，變成 0。存成 `drc1`。`CHIP_F0.gds` 是修之前的版面，整顆 DRC 剛好也只有這 86 個，bump 間距已經過了。
+
+**補 dummy 後的 ECO（記錄在 `script/tcl/fill_eco_v2.tcl`）：**
+
+| 版本 | setup（最差／條數） | hold（最差／條數） |
+|---|---|---|
+| `drc1` + 第一版 dummy | −30 ps / 152 | −1.9 ps / 8 |
+| 第 1 輪，不含 dummy | −10.5 ps / 4 | −12.9 ps / 2 |
+| 第 2 輪 + 第一版 dummy | −3.9 ps / 3 | 0 條 |
+| 第 3、4 輪，不含 dummy（`eco`、`dfm2`） | 0 條 | 0 條 |
+| `dfm2` + 第二版 dummy | −3.8 ps / 2 | 0 條 |
+| **第 5 輪 + 第二版 dummy（`fill2`）** | **0 條（+2.8 ps）** | **0 條（+0.6 ps）** |
+
+- 第 5 輪只把 4 顆元件從 20 nm 通道換成 16 nm，VT 不變。接腳和 VT 層都一樣，繞線、filler、metal dummy 不用重做。最後差幾 ps 時先試這招。
+- `fix_slow_nets` 用名稱 `ZCTS*` 跳過 clock 元件，漏掉一條，在 clock 線上加了 buffer。已移除，改成看 `net_type`。
+- 還剩的：21 條 tie 線的 max_capacitance（固定值，不影響時序）；1 個 clock 腳的 max_transition（`BANK_GEN_2__WIDTH_GEN_2__u_Unified_Buffer/CLK`，超過 0.10 ns 不到 5 ps）。
+
+**輸出檔對照：**
+
+| 檔案 | 來源 |
+|---|---|
+| `CHIP_pr.v`、`CHIP_pr_lvs.v`、`CHIP_pr.sdf` | `fill2`（含第二版 dummy 的寄生） |
+| `CHIP3.gds` | `fill2` 拿掉讀進來的 dummy |
+| **`CHIP_F3.gds`** | `CHIP3.gds` 加 FEOL、BEOL dummy，**最終版** |
+
+**Signoff 結果：**
+
+| 檢查 | 結果 |
+|---|---|
+| ICV DRC（`icv/d3`） | **CLEAN**，2,334 條規則，沒有 waive，`CB2_FC.S.1` 也過 |
+| 天線（`icv/a3`） | **CLEAN** |
+| STA（`fill3`，含最終 dummy） | setup 0 條（最差 +2.8 ps）、hold 0 條（最差 +0.6 ps） |
+| LVS（`icv/lvs3`、`icv/lvs4`） | 453,358 顆元件、480,542 條線、29 個對外接腳全部對上。`lvs3` 是 FAIL，只剩 691 種元件的 `VPP`／`VBB` 和 1 個 `PUDELAY`；拿掉這三種接腳的 `lvs4` 是 PASS |
+| Post-sim 1 GHz（maximum，`05_POST/post_v2.log`） | 28 / 28 通過 |
+
+- 最終 block 是 `fill3`（`CHIP` 內容相同），裡面的 dummy 就是 `CHIP_F3.gds` 用的那份。
+- `CHIP_pr.sdf` 用前一版 dummy（`fill2`）算的，和 `fill3` 的餘量差不到 0.1 ps，沒有重寫。
+- IR drop 是 `dfm` 量的，之後的 ECO 只加 buffer 和換型，沒有重跑。
+- post-sim 編譯時有 `+no_tchk_msg +no_notifier`，timing check 不印訊息、也不會讓 FF 變 X。28 筆通過代表帶著真實延遲時資料正確，**不能當成 setup / hold 沒有違反**，那要看 STA。
+
+**清理（2026-12-27 16:22，專案負責人同意）：** `04_APRv2` 刪掉 `CHIP.gds`、`CHIP2.gds`、`CHIP_F0`–`F2.gds`，和 `icv/` 的 `a0`–`a2`、`b1`、`b2`、`d0`–`d2`、`f1`、`f2`、`chk1`–`chk4`。留下 `CHIP3.gds`、`CHIP_F3.gds`、`CHIP_pr.*`，和 `icv/` 的 `a3`、`b3`、`d3`、`f3`、`fix1`、`lvs`、`lvs3`、`lvs4`。
+
+**這次做錯的操作：**
+
+| 做錯的操作 | 結果 | 正確做法 |
+|---|---|---|
+| 沿用舊版 `fix_feol.py` 的座標 | 角落多出約 2,500 個 FEOL dummy 的違反 | 座標跟著 floorplan 走，這次只要修左上角 3 個陣列；換 floorplan 要重新對 |
+| 修完 via 沒存檔就再跑 `signoff_check_drc` | 它讀的是硬碟上的 block，還是報原本的 86 個 | 先 `save_block`（已寫進 `check_signoff`） |
+| `signoff_check_drc` 用專案的 `stream_out_map` | ICV 看不懂 `CUSTOM_CB:` 那行，報 GDS-017 | 用 PDK 原本的 map |
+| 在 bash 跑 `10_fill_drc.sh` | `icv: command not found` | 先進 `tcsh`，路徑只設在那裡 |
+
+- 04 的檔案（`04_cts.tcl`、`m2_rail.tcl`、`pg_bump.tcl`）02:32 已打進 `04_APRv2/script`，md5 和本機相同；`cts_setup.tcl`、`pg_fix.tcl` 只有註解和空白不同，不用重打。03 檢查沒問題就 `source ./script/04_cts.tcl`。
+- 打字的教訓：一次送超過 16 個字會改走剪貼簿，伺服器收不到，整段會不見。每個檔打完一定要比 md5。
+- 05 也改成精簡版，分成兩個檔：`05_route.tcl` 跑到 `ropt8` 停下來，看剩哪些錯，手動修完再跑 `05_route_final.tcl`。`route_eco_r4.tcl`、`route_margin_r4.tcl`、`signoff_drc_r4.tcl` 裡是上次的 cell 名稱和座標，這次不能用。
+- 05–10 的腳本 05:06 前都打進 `04_APRv2/script`，md5 和本機相同（`fix_feol.py`、`merge_fill.py` 用 `04_APR` 那份，邏輯相同，只差註解）。怎麼用：
+
+| 檔案 | 用法 |
+|---|---|
+| `tcl/eco.tcl` | 手動修 timing 用的 proc：`swap_slowest`、`add_repeaters`、`resize`、`fix_hold`、`legalize_and_route` |
+| `06_dfm.tcl` | 接 `05_route_final.tcl`，補 filler、總檢查、IR drop |
+| `07_streamout.tcl` | `set GDS CHIP.gds; source ./script/07_streamout.tcl` |
+| `tcl/signoff_fix.tcl` | `check_signoff`、`fix_signoff`、`move_via6`，修 via 包覆的錯 |
+| `10_fill_drc.sh` | `sh script/10_fill_drc.sh fill CHIP.gds 1`，再 `drc CHIP_F1.gds 1` |
+| `tcl/read_fill.tcl` | `set FILL icv/b1/BEOL.gds; source ...`，把 metal fill 讀回來看 timing |
+| `08_outputfile.tcl` | 最後的 netlist 和 SDF |
+| `09_lvs.sh` | `sh script/09_lvs.sh CHIP_F1.gds` |
+
+- post-sim 的路徑（`TESTBED.sv`、`05_POST/file.f`）改指向 `04_APRv2`，server 要一起改。
+
 ## 還沒做
 
-- 4 顆推太多負載的 tie cell 要不要拆。
-- 2 條 UB 資料線的轉態還超過上限（最多 0.02 ns），下次要動繞線時一起修。
-- 12 顆 bump 沒接線。
-- `CB2_FC.S.1` 的 waive 和 LVS 的 `VPP`／`VBB` 要跟助教確認。
-- min corner 的 post-sim 沒跑，hold 只有 STA 檢查。
+- 21 條 tie 線的 max_capacitance 超過上限（固定值，不影響時序）。
+- 1 個 SRAM clock 腳的轉態超過上限不到 5 ps。
+- 6 顆 bump 沒接線（4 顆下面沒有 M11，另外是 `4_0`、`6_10`）。
+- LVS 的 `VPP`／`VBB` 認不到能不能接受，要跟助教確認。
+- min corner 的 post-sim 沒跑，而且模擬關掉了 timing check，setup / hold 只有 STA 檢查。
 
 ## Gate sim（合成後 netlist，2026-12-23 18:44 完成）
 
