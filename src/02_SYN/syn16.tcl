@@ -48,9 +48,9 @@ set_host_options -max_cores 8
 #=================================================================
 #--------------------- TOP Module Definition ---------------------
 #=================================================================
-set DESIGN  "CHIP_TOP"
+set DESIGN  "CHIP"
 set CYCLE 1
-set SETUP_UNCERTAINTY 0.1
+set SETUP_UNCERTAINTY 0.2
 set HOLD_UNCERTAINTY 0.005
 
 #=================================================================
@@ -72,8 +72,8 @@ current_design $DESIGN
 #------------------- Set Operating Conditions --------------------
 #=================================================================
 set_operating_conditions \
-    -max_library N16ADFP_StdCellss0p72vm40c_ccs \
-    -max ss0p72vm40c \
+    -max_library N16ADFP_StdCellss0p72v125c_ccs \
+    -max ss0p72v125c \
     -min_library N16ADFP_StdCellff0p88v125c_ccs \
     -min ff0p88v125c
 
@@ -92,18 +92,20 @@ set_clock_transition 0.2 [all_clocks]
 #=================================================================
 #---------------------- Timing Constraints -----------------------
 #=================================================================
-set_input_delay [expr $CYCLE * 0.5] -clock clk [all_inputs]
-set_output_delay [expr $CYCLE * 0.5] -clock clk [all_outputs]
+set_input_delay [expr $CYCLE * 0.4] -clock clk [all_inputs]
+set_output_delay [expr $CYCLE * 0.4] -clock clk [all_outputs]
+group_path -name OUT -to [all_outputs]
+group_path -name IN -from [remove_from_collection [all_inputs] [get_ports clk]]
+set_critical_range 0.1 [current_design]
 
 #=================================================================
 #-------------------- Design Rule Constraints --------------------
 #=================================================================
 
-set_driving_cell -library "N16ADFP_StdCellss0p72vm40c_ccs" -lib_cell BUFFD4BWP16P90LVT -pin {Z} [get_ports clk]
-set_driving_cell -library "N16ADFP_StdCellss0p72vm40c_ccs" -lib_cell DFQD1BWP16P90LVT -pin {Q} [remove_from_collection [all_inputs] [get_ports clk]]
-set_load [load_of "N16ADFP_StdCellss0p72vm40c_ccs/DFQD1BWP16P90LVT/D"] [all_outputs]
+set_input_transition 0.1 [get_ports clk]
+set_input_transition 0.2 [remove_from_collection [all_inputs] [get_ports clk]]
+set_load 1 [all_outputs]
 
-set_max_capacitance 0.1 [all_inputs]
 set_max_fanout 10 [all_inputs]
 set_max_transition 0.2 [all_inputs]
 
@@ -118,7 +120,10 @@ compile_ultra
 
 # Fix hold after setup optimization.
 set_fix_hold [get_clocks clk]
-compile_ultra -incremental
+compile -only_hold_time
+
+# Compile keeps an extra 0.1 ns for routing; reports and SDC use the real value.
+set_clock_uncertainty -setup 0.1 [all_clocks]
 
 #=================================================================
 #------------------------ Report & Output ------------------------
@@ -146,8 +151,10 @@ remove_unconnected_ports -blast_buses [get_cells -hierarchical *]
 set verilogout_higher_designs_first true
 write -format ddc -hierarchy -output "./Netlist/${DESIGN}.ddc"
 write -format verilog -hierarchy -output "./Netlist/${DESIGN}_syn.v"
-write_sdf ./Netlist/${DESIGN}_syn.sdf
 write_sdc ./Netlist/${DESIGN}_syn.sdc
+# The clock tree does not exist yet, so keep its delay out of the SDF (after write_sdc on purpose).
+set_ideal_network [get_pins ipad_clk/C]
+write_sdf ./Netlist/${DESIGN}_syn.sdf
 
 report_timing
 report_area

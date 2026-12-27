@@ -23,7 +23,13 @@ module PATTERN (
     input logic done
 );
 
-    localparam CLK_PERIOD = 10;
+    `ifdef POST
+        localparam CLK_PERIOD = 1;
+        `define HOST_EDGE negedge clk
+    `else
+        localparam CLK_PERIOD = 10;
+        `define HOST_EDGE posedge clk
+    `endif
     localparam CMD_TIMEOUT = 100000;
     `ifdef TIMEOUT
         localparam SIM_TIMEOUT = `TIMEOUT;
@@ -54,6 +60,7 @@ module PATTERN (
     int tests_pass;
     int tests_fail;
     int selected_test;
+    logic result_active;
     longint cyc;
     longint cyc_mark;
 
@@ -75,6 +82,7 @@ module PATTERN (
         host_type = `HOST_TYPE_CMD;
         host_valid = 1'b0;
         host_out_ready = 1'b0;
+        result_active = 1'b0;
 
         rst_n = 1'b1;
         force clk = 1'b0;
@@ -156,8 +164,12 @@ module PATTERN (
             host_type = packet_type;
             host_data_i = packet_data[beat*`HOST_DATA_W +: `HOST_DATA_W];
             host_valid = 1'b1;
-            while(!host_ready) @(negedge clk);
-            @(negedge clk);
+            `ifdef POST
+                do @(negedge clk); while(!host_ready);
+            `else
+                while(!host_ready) @(negedge clk);
+                @(negedge clk);
+            `endif
         end
         host_data_i = '0;
         host_type = `HOST_TYPE_CMD;
@@ -171,6 +183,8 @@ module PATTERN (
         check_descriptor(desc, index);
         if(busy) $fatal(1, "[ERROR] : TPU busy before t%02d cmd%0d", cur_test, index);
         send_host_packet(`HOST_TYPE_CMD, desc, `HOST_CMD_BEATS);
+        // IO registers keep the previous done visible for a few cycles
+        while(done) @(negedge clk);
     endtask
 
     task automatic wait_command_done(
@@ -241,14 +255,11 @@ module PATTERN (
         int word;
         int beat;
         int phase;
-        logic hold_active;
-        logic [`HOST_DATA_W-1:0] hold_data;
         logic [`R_BW-1:0] result_word;
         word = 0;
         beat = 0;
         phase = 0;
-        hold_active = 0;
-        hold_data = '0;
+        result_active = 1'b1;
         while(word < `ARRAY_S) begin
             result_word = '0;
             beat = 0;
@@ -262,19 +273,9 @@ module PATTERN (
                 if($isunknown(host_out_valid)) $fatal(1, "[ERROR] : t%02d host_out_valid is X/Z", cur_test);
                 if(host_out_valid && $isunknown(host_data_o)) $fatal(1, "[ERROR] : t%02d result beat contains X/Z", cur_test);
 
-                if(hold_active) begin
-                    if(!host_out_valid) $fatal(1, "[ERROR] : t%02d host_out_valid dropped during stall", cur_test);
-                    if(host_data_o !== hold_data) $fatal(1, "[ERROR] : t%02d host_data_o changed during stall", cur_test);
-                end
-
-                if(host_out_valid && !host_out_ready && !hold_active) begin
-                    hold_active = 1'b1;
-                    hold_data = host_data_o;
-                end
-
-                if(host_out_valid && host_out_ready) begin
+                // Every valid cycle is one beat, granted by ready 2 cycles ago
+                if(host_out_valid) begin
                     result_word[beat*`HOST_DATA_W +: `HOST_DATA_W] = host_data_o;
-                    hold_active = 1'b0;
                     beat++;
                 end
                 phase++;
@@ -292,6 +293,7 @@ module PATTERN (
             r_ptr++;
         end
         host_out_ready = 1'b0;
+        result_active = 1'b0;
     endtask
 
     //=============================================================
@@ -407,25 +409,31 @@ module PATTERN (
     //                 SystemVerilog Assertion
     //=============================================================
     HOST_INPUT_STABLE: assert property(
-        @(posedge clk) disable iff(!rst_n)
+        @(`HOST_EDGE) disable iff(!rst_n)
         host_valid && !host_ready |=> host_valid && $stable({host_type, host_data_i})
     )
     else $fatal(1, "[ERROR]: Host input changed while stalled");
 
     HOST_TYPE_VALID: assert property(
-        @(posedge clk) disable iff(!rst_n)
+        @(`HOST_EDGE) disable iff(!rst_n)
         host_valid |-> host_type inside {`HOST_TYPE_CMD, `HOST_TYPE_WEIGHT, `HOST_TYPE_ACTIVATION}
     )
     else $fatal(1, "[ERROR]: Host input used reserved packet type");
 
-    HOST_OUTPUT_STABLE: assert property(
-        @(posedge clk) disable iff(!rst_n)
-        host_out_valid && !host_out_ready |=> host_out_valid && $stable(host_data_o)
+    HOST_OUTPUT_GRANTED: assert property(
+        @(`HOST_EDGE) disable iff(!rst_n)
+        host_out_valid |-> $past(host_out_ready, 2)
     )
-    else $fatal(1, "[ERROR]: Host output changed while stalled");
+    else $fatal(1, "[ERROR]: Host output sent without ready");
+
+    HOST_OUTPUT_EXPECTED: assert property(
+        @(`HOST_EDGE) disable iff(!rst_n)
+        host_out_valid |-> result_active
+    )
+    else $fatal(1, "[ERROR]: Host output sent an extra beat");
 
     CHECK_RESET_VALID_LOW: assert property(
-        @(posedge clk)
+        @(`HOST_EDGE)
         !rst_n |-> (!host_out_valid && !busy && !done)
     )
     else $fatal(1, "[ERROR]: Output valid or status asserted during reset");

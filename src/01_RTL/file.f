@@ -12,7 +12,10 @@
 -sverilog ./TSC.sv
 -sverilog ./TPU.sv
 -sverilog ./TPU_IO_BRIDGE.sv
--sverilog ./CHIP_TOP.sv
+-sverilog ./TOP.sv
+-sverilog ./IO_REG.sv
+-sverilog ./CHIP.v
 -sverilog ../00_TESTBED/PATTERN.sv
 -sverilog ../00_TESTBED/TESTBED.sv
 -v /usr/cad/ADFP/Executable_Package/Collaterals/IP/sram/N16ADFP_SRAM/VERILOG/N16ADFP_SRAM_100a.v
+-v /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/VERILOG/N16ADFP_StdIO.v

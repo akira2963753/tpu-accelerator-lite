@@ -1,13 +1,11 @@
 ioring.left
 {{order_only}
-core_power1
 ipad_clk
 ipad_rst_n
 io_power1
 ipad_host_type_0
 ipad_host_type_1
 ipad_host_valid
-core_power2
 ipad_host_out_ready
 ipad_host_data_i_0
 }
@@ -15,27 +13,26 @@ ipad_host_data_i_0
 
 ioring.top
 {{order_only}
-core_power3
 ipad_host_data_i_1
-ipad_host_data_i_2
 io_power2
+ipad_host_data_i_2
 ipad_host_data_i_3
+core_power1
 ipad_host_data_i_4
-core_power4
 ipad_host_data_i_5
+core_power2
 ipad_host_data_i_6
 ipad_host_data_i_7
+core_power3
 }
 ;
 
 ioring.right
 {{order_only}
-core_power5
 opad_host_data_o_0
 opad_host_data_o_1
 io_power3
 opad_host_data_o_2
-core_power6
 opad_host_data_o_3
 opad_host_data_o_4
 opad_host_data_o_5
@@ -44,14 +41,15 @@ opad_host_data_o_5
 
 ioring.bottom
 {{order_only}
-core_power7
 opad_host_data_o_6
-opad_host_data_o_7
 io_power4
+opad_host_data_o_7
+core_power4
 opad_host_ready
 opad_host_out_valid
-core_power8
+core_power5
 opad_busy
 opad_done
+core_power6
 }
 ;

@@ -63,9 +63,12 @@ module TSC (
 );
 
     localparam ACT_N = `ARRAY_S;
-    localparam RESULT_LAT = `ARRAY_S + 1;
-    localparam CAL_DRAIN = 2*`ARRAY_S + 4;
+    localparam SRAM_LAT = 4; // read enable to registered read data
+    localparam RESULT_LAT = `ARRAY_S + SRAM_LAT + 1; // +1 for the product register in the PE
+    localparam CAL_DRAIN = 2*`ARRAY_S + SRAM_LAT + 5;
     localparam CAL_TOTAL = ACT_N + CAL_DRAIN;
+    localparam PRELOAD_END = `ARRAY_S + SRAM_LAT - 1;
+    localparam OP_LAT = 4; // ACC read, activation, partial products, sum
     localparam TILE_CNT_W = $clog2(`ARRAY_S + 1);
     localparam GEMM_CNT_W = $clog2(CAL_TOTAL);
 
@@ -122,15 +125,23 @@ module TSC (
     logic [TILE_CNT_W-1:0] pw;
     logic [GEMM_CNT_W-1:0] cc;
     logic [TILE_CNT_W-1:0] ov;
+    logic [2:0] op_cnt;
+    logic store_wr_q;
+    logic [`ROW_IDX_W-1:0] store_row_q;
     logic [TILE_CNT_W-1:0] ru_cnt;
+    logic [SRAM_LAT-2:0] ru_pipe;
     logic ru_valid_q;
+    logic wmem_wr_q;
+    logic r_valid_q;
 
     wire a_beat;
     wire w_beat;
     wire bias_beat;
     wire ru_issue;
+    wire ru_busy;
     wire result_ready;
     wire result_source_valid;
+    wire store_valid;
     wire store_issue;
     wire read_result;
     wire [TILE_CNT_W-1:0] a_limit;
@@ -141,14 +152,16 @@ module TSC (
     assign bias_beat = (state == LOAD_BIAS) && w_valid &&
                        (bias_cnt != `BIAS_BEATS);
     assign result_ready = !r_valid_q || r_ready;
-    assign result_source_valid = ((state == STORE_C) && (ov < `ARRAY_S)) ||
+    assign store_valid = (state == STORE_C) &&
+                         (ov < `ARRAY_S) && (op_cnt == OP_LAT);
+    assign result_source_valid = store_valid ||
                                  ((state == READ_UB) && ru_valid_q);
-    assign store_issue = (state == STORE_C) &&
-                         (ov < `ARRAY_S) && result_ready;
+    assign store_issue = store_valid && result_ready;
     assign read_result = (state == READ_UB) && ru_valid_q && result_ready;
     assign ru_issue = (state == READ_UB) &&
-                      (ru_cnt < `ARRAY_S) &&
-                      (!ru_valid_q || result_ready);
+                      (ru_cnt < `ARRAY_S) && !ru_busy;
+    // One read at a time: the UB output has no buffer behind it
+    assign ru_busy = ru_valid_q || (ru_pipe != '0);
 
     logic en_chain [0:`ARRAY_S-1];
     logic [`ROW_IDX_W-1:0] row_chain [0:`ARRAY_S-1];
@@ -160,8 +173,6 @@ module TSC (
                        (cc < RESULT_LAT + ACT_N);
     assign res_row = cc - RESULT_LAT;
 
-    logic wmem_wr_q;
-    logic r_valid_q;
 
     always_comb begin : NEXT_STATE
         case(state)
@@ -185,7 +196,7 @@ module TSC (
                 else nx_state = LOAD_W;
             end
             PRELOAD_W: begin
-                if(pw == `ARRAY_S) nx_state = DONE;
+                if(pw == PRELOAD_END) nx_state = DONE;
                 else nx_state = PRELOAD_W;
             end
             LOAD_A: begin
@@ -205,7 +216,7 @@ module TSC (
                 else nx_state = STORE_C;
             end
             READ_UB: begin
-                if((ru_cnt == `ARRAY_S) && !ru_valid_q &&
+                if((ru_cnt == `ARRAY_S) && !ru_busy &&
                    r_valid_q && r_ready) nx_state = DONE;
                 else nx_state = READ_UB;
             end
@@ -215,8 +226,16 @@ module TSC (
     end
 
     always_ff @(posedge clk or negedge rst_n) begin : STATE_REG
-        if(!rst_n) state <= IDLE;
-        else state <= nx_state;
+    // VCS coverage off
+        if(!rst_n) begin
+            state <= IDLE;
+            busy <= 1'b0;
+        end
+    // VCS coverage on
+        else begin
+            state <= nx_state;
+            busy <= (nx_state != IDLE);
+        end
     end
 
     always_ff @(posedge clk or negedge rst_n) begin : CONTROL_REG
@@ -237,10 +256,16 @@ module TSC (
             pw <= 0;
             cc <= 0;
             ov <= 0;
+            op_cnt <= 0;
+            store_wr_q <= 0;
+            store_row_q <= 0;
             ru_cnt <= 0;
+            ru_pipe <= '0;
             ru_valid_q <= 0;
             wmem_wr_q <= 0;
             r_valid_q <= 0;
+            weight_valid <= 1'b0;
+            skew_en <= 1'b0;
         end
         else begin
             if(cmd_accept) begin
@@ -278,7 +303,7 @@ module TSC (
             end
 
             if(state == PRELOAD_W) begin
-                if(pw == `ARRAY_S) pw <= 0;
+                if(pw == PRELOAD_END) pw <= 0;
                 else pw <= pw + 1'b1;
             end
             else begin
@@ -295,25 +320,40 @@ module TSC (
 
             if(state == STORE_C) begin
                 if(store_issue) ov <= ov + 1'b1;
+
+                if(store_issue) op_cnt <= 0;
+                else if(op_cnt != OP_LAT) op_cnt <= op_cnt + 1'b1;
             end
             else begin
                 ov <= 0;
+                op_cnt <= 0;
             end
+
+            // The UB write uses r_data, which is loaded one cycle after store_issue.
+            store_wr_q <= store_issue;
+            store_row_q <= ov[`ROW_IDX_W-1:0];
 
             if(state == READ_UB) begin
                 if(ru_issue) ru_cnt <= ru_cnt + 1'b1;
 
-                if(ru_issue) ru_valid_q <= 1'b1;
+                ru_pipe <= {ru_pipe[SRAM_LAT-3:0], ru_issue};
+                if(ru_pipe[SRAM_LAT-2]) ru_valid_q <= 1'b1;
                 else if(read_result) ru_valid_q <= 1'b0;
             end
             else begin
                 ru_cnt <= 0;
+                ru_pipe <= '0;
                 ru_valid_q <= 0;
             end
 
             if(result_ready) r_valid_q <= result_source_valid;
 
             wmem_wr_q <= w_beat;
+
+            // Both line up with the SRAM read data
+            weight_valid <= (state == PRELOAD_W) && (pw >= SRAM_LAT-1) &&
+                            (pw < `ARRAY_S + SRAM_LAT-1);
+            skew_en <= (state == GEMM) && (cc >= SRAM_LAT-1);
         end
     end
 
@@ -336,7 +376,6 @@ module TSC (
 
     always_comb begin : CONTROL_OUTPUT
         cmd_ready = (state == IDLE);
-        busy = (state != IDLE);
         done = (state == DONE);
 
         w_ready = ((state == LOAD_W) && (w_cnt != `ARRAY_S)) ||
@@ -383,8 +422,8 @@ module TSC (
             ub_addr = {src_slot_q, cc[`ROW_IDX_W-1:0]};
             ub_en = 1'b1;
         end
-        else if(store_issue) begin
-            ub_addr = {dst_slot_q, ov[`ROW_IDX_W-1:0]};
+        else if(store_wr_q) begin
+            ub_addr = {dst_slot_q, store_row_q};
             ub_en = 1'b1;
             ub_we = 1'b1;
         end
@@ -393,10 +432,9 @@ module TSC (
             ub_en = 1'b1;
         end
 
-        weight_valid = (state == PRELOAD_W) && (pw > 0) && (pw <= `ARRAY_S);
-        skew_en = (state == GEMM) && (cc >= 1);
-        activation_valid = (state == GEMM) && (cc >= 1) && (cc <= ACT_N);
-        activation_row_idx = (activation_valid)? cc - 1'b1 : 0;
+        // One cycle ahead of the UB data; TPU registers the row mask it selects
+        activation_valid = (state == GEMM) && (cc >= SRAM_LAT-1) && (cc < ACT_N + SRAM_LAT-1);
+        activation_row_idx = (activation_valid)? cc - (SRAM_LAT-1) : 0;
 
         acc_clr = (state == GEMM) && acc_init_q && (cc == 0);
         acc_bias_en = acc_init_q && bias_en_q;

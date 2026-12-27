@@ -130,7 +130,7 @@ module TPU_IO_BRIDGE (
     //=============================================================
     assign core_r_ready = !output_valid_q;
     assign host_out_valid = output_valid_q;
-    assign host_data_o = output_buffer[output_beat*`HOST_DATA_W +: `HOST_DATA_W];
+    assign host_data_o = output_buffer[`HOST_DATA_W-1:0];
 
     always_ff @(posedge clk or negedge rst_n) begin : HOST_OUTPUT_BUFFER
         if(!rst_n) begin
@@ -145,6 +145,7 @@ module TPU_IO_BRIDGE (
                 output_valid_q <= 1'b1;
             end
             else if(host_out_valid && host_out_ready) begin
+                output_buffer <= output_buffer >> `HOST_DATA_W;
                 if(output_beat == `HOST_RESULT_BEATS-1) begin
                     output_beat <= '0;
                     output_valid_q <= 1'b0;
