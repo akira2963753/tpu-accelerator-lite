@@ -34,7 +34,6 @@ create_lib CHIP -ref_libs {
 
 <img src="figs/tech_file_m1_layer.png" alt="M1 layer definition in the technology file" width="1000">
 
----
 ## II. 讀入 Verilog 檔
 
 ```tcl
@@ -58,7 +57,6 @@ UPF 定義晶片有哪些電源，以及誰接到誰 :
 
 `commit_upf` 在這裡先不執行。
 
----
 ## III. 讀入 Table Look-Up Plus (TLU+)
 Table Look-Up Plus 檔案裡面包含了每一層 Metal 以及 Via 的詳細 RC 參數，讓 EDA Tool 能夠通過查表快速計算出導線的 RC 延遲。
 ```tcl
@@ -77,7 +75,6 @@ set_parasitic_parameters -early_spec rcworst -late_spec rcworst
 set_parasitic_parameters -early_spec rcbest -late_spec rcbest
 ```
 
----
 ## IV. 設定 Site 與繞線方向
 ```tcl
 set_attribute [get_site_defs unit] is_default true
@@ -92,7 +89,6 @@ report_ignored_layers
 - **Routing direction** : 相鄰兩層要互相垂直，奇數層走直的、偶數層和 AP 走橫的。
 - `report_ignored_layers` : 確認沒有哪一層被禁止繞線。
 
----
 ## V. 讀入 MCMM
 ```tcl
 source -echo ./mcmm/CHIP.mcmm.tcl
@@ -105,7 +101,6 @@ set_scenario_status {*:max*} -setup true -hold false -leakage_power true -dynami
 set_scenario_status {*:min*} -setup false -hold true -leakage_power false -dynamic_power false
 ```
 
----
 ## VI. 檢查與存檔
 ```tcl
 report_mode

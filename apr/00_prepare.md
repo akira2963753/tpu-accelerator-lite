@@ -38,7 +38,6 @@
 >
 > 輸出 GDS 之前，用 `script/tcl/signoff_fix.tcl` 的 `check_signoff` 先檢查 via 包覆。這次找到 86 個，修到 0 才往下走。
 
----
 ## I. Prepare ndm
 在先進製程中，IC Compiler II 不在吃 db 檔，而是改成 ndm 檔，因此我們必須要把所有的 db 檔都轉成 ndm 檔，包括 stdcell、stdio 以及 sram。
 
@@ -117,7 +116,6 @@ Information: 2/2 workspaces processed successfully (LMUI-044)
 
 最後把 `icc2_cell_lib` 裡的三個和 `sram2ndm` 的 `sram.ndm` 複製到 APR 資料夾的 `NDM/`。ndm 是資料夾，要用 `cp -r`。只要製程檔案沒有換，**這一步只需要做一次**，之後的 APR 都可以直接用。
 
----
 ## II. IO Pad
 對我們合成完的 design 進行 IO Pad 的包裝，而在 ADFP 中，我們只會有下面兩種 IO Pad (1) PDCDG_V (2) PDCDG_H，基本上來說，只要我們看到 V 就代表了這個 pin 要放在上下，而 H 則是放在左右兩側，整個流程中都是固定這樣的邏輯。
 - I : core 送到 output pad 的資料
@@ -147,7 +145,6 @@ PDCDG_H opad (
 
 然後這裡有兩種做法，第一種是我們把 IO Pad 包裝好後跟著 design 一起拿去合成，第二種方法則是在 design 合成後的 netlist 上，直接包上 IO Pad。
 
----
 ## III. Prepare the netlist and sdc file 
 準備好合成後的 verilog 檔案，並加入上述提到的 IO Pad 包裝即可。至於 sdc 的話我們需要進去把一些只適用於 design compiler 階段的 constraint 註解掉，像是以下這些指令都需要註解掉
 - `set_operating_conditions`
@@ -198,7 +195,6 @@ sed -e 9,12d -e /ideal_net/d ../02_SYN/Netlist/CHIP_syn.sdc > mcmm/CHIP.sdc
 
 越前面不知道的東西越多，所以留越多。CTS 之後 skew 已經算進去，就要調小。
 
----
 ## IV. Multi-Corner Multi Mode
 晶片在不同的電壓、溫度和製程條件下速度不一樣，所以 ICC2 要同時看好幾種條件 :
 - **Mode** : 晶片的工作模式，例如正常運作或測試模式，我們只有一種 `Mfunc`
@@ -235,7 +231,6 @@ set_timing_derate -early 0.95 -cell_delay -net_delay
 
 IO 電壓不在 corner 檔裡，是 02 的 `pns.tcl` 才設定的。
 
----
 ## V. 準備 IO Constraint
 IO Constraint 包含了整個外部的 IO Pad、Core Power Pad 以及 IO Power Pad 的擺放位置，Core Power Pad 是 chip 內部 core 的供電 pad (0.8V)，而 IO Power Pad 則是 chip 外部 IO Pad 或是 ESD 的供電 Pad (1.8V)，因此在這一步我們除了要決定擺放的位置，還要決定 Core Power Pad 以及 IO Power Pad 共需要幾組才夠。
 
@@ -319,7 +314,6 @@ opad_done
 ;
 ```
 
----
 ## VI. 工作資料夾
 在 server 的 `Desktop/tpu/` 底下，新開一個 APR 資料夾，跑 01 之前要有這些東西 :
 
@@ -339,7 +333,6 @@ opad_done
 >
 > `01_RTL/CHIP.v` 只有 7 KB，是 RTL 的頂層。APR 要用的是合成後那份 50 MB 的 `CHIP_syn.v`，名字剛好一樣。
 
----
 ## VII. Server 檔案路徑
 所有製程相關的檔案都在這個資料夾底下，以下的表格用 `$COL` 代替 :
 ```tcl
