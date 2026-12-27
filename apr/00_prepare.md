@@ -1,4 +1,33 @@
 # 進入 APR 前的準備
+## 整體流程
+整個 APR 從合成的 netlist 和 SDC 開始，在 ICC2 做完 01 ~ 06，再補 dummy metal、重看時序，最後才是 sign-off。
+
+![APR Flow](figs/apr_flow.svg)
+
+> [!NOTE]
+> **為什麼補完 dummy 還要再看一次時序？**
+>
+> dummy metal 會增加線的寄生電容，讓路徑變慢。這次原本 setup 0 違反，補完 dummy 變成 -30 ps、152 條違反，所以**一定要把 dummy 讀回 ICC2 重算**。有違反就手動 ECO，再從 06 補 filler 重跑下來。
+
+> [!NOTE]
+> **06 之後還有一個小步驟**
+>
+> 輸出 GDS 之前，用 `script/tcl/signoff_fix.tcl` 的 `check_signoff` 先檢查 via 包覆。這次找到 86 個，修到 0 才往下走。
+
+這個設計 (32x32 TPU，約 45 萬個 instance、160 顆 SRAM) 每一步花的時間 :
+
+| Step | 時間 | 存下的 block / 檔案 |
+| :---: | :---: | :---: |
+| 01 + 02 | 約 30 分鐘 | `design_setup`, `before_pns`, `design_planning` |
+| 03 Placement | 約 2 小時 | `place_opt`, `placement` |
+| 04 CTS | 約 2 小時 | `cts`, `cts_pg` |
+| 05 Route | 約 3 小時，手動 ECO 另外約 2 小時 | `rt_auto`, `ropt1` ~ `ropt8`, `route` |
+| 06 DFM | 約 30 分鐘 | `dfm` |
+| 07 輸出 GDS | 約 4 分鐘 | `CHIP.gds` |
+| 補 dummy | 約 20 分鐘 | `CHIP_F1.gds` |
+| DRC + 天線 | 約 20 分鐘 | `icv/d1`, `icv/a1` |
+
+---
 ## I. Prepare ndm
 在先進製程中，IC Compiler II 不在吃 db 檔，而是改成 ndm 檔，因此我們必須要把所有的 db 檔都轉成 ndm 檔，包括 stdcell、stdio 以及 sram。
 
@@ -20,12 +49,12 @@ PDCDG_H ipad (
 	.C(ioc_data_i)
 );
 
-// Ouput Pad
+// Output Pad
 PDCDG_H opad (
 	.I(ioc_data_o),
 	.IE(1'b0),
 	.OEN(1'b0),
-	.PAD(data_0),
+	.PAD(data_o),
 	.C()
 );
 ```
@@ -41,11 +70,84 @@ PDCDG_H opad (
 - `set_ideal_network`
 - `set_fix_hold`
 
+這次實際用到的 SDC 只有兩種要拿掉，用 `sed` 直接產生 APR 要用的版本 :
+
+| 指令 | 為什麼要拿掉 |
+| :--- | :--- |
+| `set_operating_conditions` | APR 的電壓和溫度由每個 corner 設定。SDC 比 corner 檔晚載入，**會把溫度蓋掉而且不會報錯** |
+| `set_ideal_network` (clk) | 合成時沒有 clock tree，才把 clk 當理想。APR 要做真的 clock tree，留著會影響 CTS |
+
+```bash
+sed -e 9,12d -e /ideal_net/d ../02_SYN/Netlist/CHIP_syn.sdc > mcmm/CHIP.sdc
+```
+
+`9,12d` 是我們這份 SDC 裡 `set_operating_conditions` 的行號，**換專案要先打開檔案確認**。
+
+> [!WARNING]
+> **netlist 和 SDC 要來自同一次合成**
+>
+> 重新合成後兩個檔案要一起換，只換一個的話 port 或 cell 名稱可能對不上。
+
+### 要保留的 constraint
+| Constraint | 這次的值 |
+| :--- | :---: |
+| `create_clock` | 1 ns |
+| `set_input_delay` / `set_output_delay` | 0.4 ns |
+| `set_input_transition` | data 0.2 ns，clk 0.1 ns |
+| `set_load` | 1 pF (晶片外面的負載) |
+| `group_path` | `IN`, `OUT` 分開看 |
+
+> [!NOTE]
+> **包了 pad 之後**
+>
+> 輸入的外面是板子或另一顆晶片，所以用 `set_input_transition`，不要再用 core 的 cell 當 `set_driving_cell`。輸出的 `set_load` 也不能用晶片內部那種很小的電容。
+
+### 隨階段改變的 uncertainty
+| Stage | Setup uncertainty | Clock |
+| :---: | :---: | :---: |
+| 合成 | 0.2 ns，多留給繞線 | ideal |
+| 寫出 SDC | 0.1 ns | ideal |
+| Placement | 0.14 ns，留給 crosstalk | ideal |
+| CTS 之後 | 0.1 ns | 真實的 clock tree |
+
+越前面不知道的東西越多，所以留越多。CTS 之後 skew 已經算進去，就要調小。
 
 ---
 ## IV. Multi-Corner Multi Mode
+晶片在不同的電壓、溫度和製程條件下速度不一樣，所以 ICC2 要同時看好幾種條件 :
+- **Mode** : 晶片的工作模式，例如正常運作或測試模式，我們只有一種 `Mfunc`
+- **Corner** : 一組電壓、溫度、RC 條件，我們有最慢的 `max` 和最快的 `min`
+- **Scenario** : 一個 mode 加一個 corner，時序就是一個 scenario 一個 scenario 去看
 
+| | `Mfunc:max` | `Mfunc:min` |
+| :--- | :---: | :---: |
+| 看什麼 | **Setup** | **Hold** |
+| Core 電壓 | 0.72 V | 0.88 V |
+| IO 電壓 | 1.62 V | 1.98 V |
+| 溫度 | 125 °C | -40 °C |
+| RC | `rcworst` | `rcbest` |
+| Derate | early 0.95 | late 1.05 |
 
+setup 怕太慢，所以用最慢的條件檢查；hold 怕太快，所以用最快的條件檢查。Derate 則是再把其中一邊算得悲觀一點，留給晶片上每個地方的差異。
+
+### 要準備的檔案
+| 檔案 | 內容 |
+| :--- | :--- |
+| `mcmm/CHIP.mcmm.tcl` | 建立 mode, corner, scenario，再依序讀入下面三個檔 |
+| `mcmm/CHIP.corner_max.tcl` | `max` 的電壓、溫度、RC、derate |
+| `mcmm/CHIP.corner_min.tcl` | `min` 的電壓、溫度、RC、derate |
+| `mcmm/CHIP.sdc` | 上一節清理過的 SDC，兩個 scenario 讀同一份 |
+
+以 `CHIP.corner_max.tcl` 為例 :
+```tcl
+set_parasitic_parameters -early_spec rcworst -late_spec rcworst
+set_temperature 125
+set_process_number 1
+set_voltage 0.72 -object_list VDD
+set_timing_derate -early 0.95 -cell_delay -net_delay
+```
+
+IO 電壓不在 corner 檔裡，是 02 的 `pns.tcl` 才設定的。
 
 ---
 ## V. 準備 IO Constraint
@@ -64,6 +166,9 @@ create_cell {core_power3 core_power4 core_power7 core_power8} N16ADFP_StdIO/PVDD
 create_cell {io_power1 io_power3} N16ADFP_StdIO/PVDD2CDGM_H
 create_cell {io_power2 io_power4} N16ADFP_StdIO/PVDD2CDGM_V
 ```
+
+> [!NOTE]
+> 上面是一開始規劃的 8 組。TPU 最後用 **6 組 core power pad** (上面 3 組、下面 3 組，都是 `_V`) 加 4 組 IO power pad，core 主要靠 bump 直接供電。最新版在 `src/04_APR/CHIP.io` 和 `create_power_pad.tcl`。
 
 ### 如何擺放與撰寫 CHIP.io
 決定好 Pad 的數目後，接下來我們就可以來撰寫擺放的位置，通常我們會希望 Power Pad 的擺放要平均且交錯，避免出現離電源太遠而缺乏供電的問題，並且四個邊要盡量平均，然後在 clock 的兩邊盡量放上 VDD VSS 夾住，避免有其他訊號跑進來干擾 clock，並且 clock 擺放的位置也要盡量在最短的路徑上，這樣 CTS 才會好做 (可以未來再回來調整)，`CHIP.io` 的撰寫如下所示。
@@ -128,3 +233,96 @@ opad_done
 ;
 ```
 
+---
+## VI. 工作資料夾
+在 server 的 `Desktop/tpu/` 底下，新開一個 APR 資料夾，跑 01 之前要有這些東西 :
+
+| 檔案 / 資料夾 | 內容 | 從哪裡來 |
+| :--- | :--- | :--- |
+| `CHIP.v` | 合成後的 netlist，約 50 MB | `02_SYN/Netlist/CHIP_syn.v` |
+| `CHIP.upf` | VDD, VSS, VDDPST 三個電源 | 自己寫 |
+| `CHIP.io` | 每個 pad 放在哪一邊、順序 | 自己寫，見 V |
+| `mcmm/CHIP.sdc` | 清理過的 SDC | `02_SYN/Netlist/CHIP_syn.sdc`，見 III |
+| `mcmm/CHIP.mcmm.tcl` | 建立 mode, corner, scenario | 自己寫，見 IV |
+| `mcmm/CHIP.corner_max.tcl`, `CHIP.corner_min.tcl` | 每個 corner 的 PVT, RC, derate | 自己寫，見 IV |
+| `NDM/` | 4 個 reference library | 見 VII |
+| `script/`, `script/tcl/` | 01 ~ 10 的腳本 | repo 的 `src/04_APR/script` |
+
+> [!WARNING]
+> **兩個 CHIP.v 不要搞混**
+>
+> `01_RTL/CHIP.v` 只有 7 KB，是 RTL 的頂層。APR 要用的是合成後那份 50 MB 的 `CHIP_syn.v`，名字剛好一樣。
+
+---
+## VII. Server 檔案路徑
+所有製程相關的檔案都在這個資料夾底下，以下的表格用 `$COL` 代替 :
+```tcl
+set COL /usr/cad/ADFP/Executable_Package/Collaterals
+```
+
+### Technology (`$COL/Tech`)
+
+| 用途 | 路徑 (`$COL/Tech/...`) | 哪一步用 |
+| :--- | :--- | :---: |
+| Technology file | `APR/N16ADFP_APR_ICC2/N16ADFP_APR_ICC2_11M.10a.tf` | 01 |
+| RC (worst) | `RC/N16ADFP_STARRC/N16ADFP_STARRC_worst.nxtgrd` | 01 |
+| RC (best) | `RC/N16ADFP_STARRC/N16ADFP_STARRC_best.nxtgrd` | 01 |
+| Antenna rule | `APR/N16ADFP_APR_ICC2/N16ADFP_APR_ICC2_11M_Antenna.10a.tcl` | 05 |
+| GDS layer map | `APR/N16ADFP_APR_ICC2/N16ADFP_APR_ICC2_Gdsout_11M.10a.map` | 07 |
+| Dummy (FEOL) | `DUMMY/N16ADFP_Dummy_ICV/FEOL/Dummy_FEOL_ICV_16nm_ADFP_FFP.10a.encrypt` | 10 |
+| Dummy (BEOL) | `DUMMY/N16ADFP_Dummy_ICV/BEOL/Dummy_BEOL_ICV_16nm_ADFP_FFP.10a.encrypt` | 10 |
+| DRC | `DRC/N16ADFP_DRC_ICV/LOGIC_TopMr_DRC/N16ADFP_DRC_ICV_11M.11_1a.encrypt` | 10 |
+| Antenna DRC | `DRC/N16ADFP_DRC_ICV/ANTENNA_DRC/N16ADFP_DRC_ICV_11M_ANT.11_1a.encrypt` | 10 |
+| LVS | `LVS/N16ADFP_LVS_ICV/MAIN_DECK/N16ADFP_LVS_ICV` | 09 |
+| LVS 附屬檔 | `LVS/N16ADFP_LVS_ICV/` 的 `source.added`, `unit.cdl`, `MAIN_DECK/DFM/` | 09 |
+
+### IP (`$COL/IP`)
+
+| IP | 用途 | 路徑 (`$COL/IP/...`) | 哪一步用 |
+| :---: | :--- | :--- | :---: |
+| StdCell | Timing (.db, CCS) | `stdcell/N16ADFP_StdCell/CCS/` | 合成 |
+| | Verilog model | `stdcell/N16ADFP_StdCell/VERILOG/N16ADFP_StdCell.v` | Gate-sim, Post-sim |
+| | GDS | `stdcell/N16ADFP_StdCell/GDS/N16ADFP_StdCell.gds` | 07 |
+| | SPICE | `stdcell/N16ADFP_StdCell/SPICE/` | 09 |
+| IO pad | Timing (.db, NLDM) | `stdio/N16ADFP_StdIO/NLDM/` | 合成 |
+| | Verilog model | `stdio/N16ADFP_StdIO/VERILOG/N16ADFP_StdIO.v` | Gate-sim, Post-sim |
+| | GDS | `stdio/N16ADFP_StdIO/GDS/N16ADFP_StdIO.gds` | 07 |
+| | SPICE | `stdio/N16ADFP_StdIO/SPICE/` | 09 |
+| SRAM | Timing (.db, NLDM) | `sram/N16ADFP_SRAM/NLDM/` | 合成 |
+| | Verilog model | `sram/N16ADFP_SRAM/VERILOG/N16ADFP_SRAM_100a.v` | Gate-sim, Post-sim |
+| | GDS | `sram/N16ADFP_SRAM/GDS/N16ADFP_SRAM_100a.gds` | 07 |
+| | SPICE | `sram/N16ADFP_SRAM/SPICE/` | 09 |
+| Bond pad | GDS (bump 用的 cell) | `bondpad/N16ADFP_BondPad/GDS/N16ADFP_BondPad.gds` | 07 |
+
+DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/sim_ver/`。
+
+### NDM (APR 資料夾的 `NDM/`)
+
+| 檔案 | 內容 |
+| :--- | :--- |
+| `N16ADFP_StdCell.ndm` | Standard cell |
+| `N16ADFP_StdIO.ndm` | IO pad, power pad |
+| `ADFP_stdIO_physical_only.ndm` | 沒有邏輯功能的 IO cell (看名稱判斷) |
+| `sram.ndm` | SRAM |
+
+> [!NOTE]
+> **還沒確認**
+>
+> `Desktop/tpu/` 裡的 `db2ndm`, `sram2ndm` 看名稱是用來把 `.db` 轉成 NDM 的資料夾，內容我沒有打開過，**不要刪**。
+
+### Project (`~/Desktop/tpu`)
+
+| 資料夾 | 內容 |
+| :--- | :--- |
+| `00_TESTBED` | `PATTERN.sv`, `TESTBED.sv`, `makefile` |
+| `01_RTL` | RTL，在這裡跑 `01_run` |
+| `02_SYN` | 合成，`Netlist/` 有 `CHIP_syn.v`, `CHIP_syn.sdc`, `CHIP_syn.sdf`，`Report/` 是報告 |
+| `03_GATE` | Gate-sim，跑 `03_run` |
+| `04_APRv2` | **最新的 APR**，library `CHIP`，最後的 block 是 `fill3`，GDS 是 `CHIP_F3.gds` |
+| `04_APR` | 舊版 (`CHIP_R4`)，bump 間距沒過 DRC，留著對照 |
+| `05_POST` | Post-sim，跑 `05_run` |
+
+> [!WARNING]
+> **ICV 要在 tcsh 裡跑**
+>
+> `icv` 的路徑只設在 tcsh，在 bash 會出現 `icv: command not found`。先打 `tcsh` 再跑 `10_fill_drc.sh` 和 `09_lvs.sh`。
