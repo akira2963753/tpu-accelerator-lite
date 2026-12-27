@@ -636,8 +636,7 @@ DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/s
 | `01_RTL` | RTL，在這裡跑 `01_run` |
 | `02_SYN` | 合成，`Netlist/` 有 `CHIP_syn.v`, `CHIP_syn.sdc`, `CHIP_syn.sdf`，`Report/` 是報告 |
 | `03_GATE` | Gate-sim，跑 `03_run` |
-| `04_APRv2` | **最新的 APR**，library `CHIP`，最後的 block 是 `fill3`，GDS 是 `CHIP_F3.gds` |
-| `04_APR` | 舊版 (`CHIP_R4`)，bump 間距沒過 DRC，留著對照 |
+| `04_APR` | APR，library `CHIP`，最後的 block 是 `fill3`，GDS 是 `CHIP_F3.gds` |
 | `05_POST` | Post-sim，跑 `05_run` |
 | `db2ndm` | 轉 StdCell 和 StdIO 的 ndm，結果在 `icc2_cell_lib/` |
 | `sram2ndm` | 轉 SRAM 的 ndm |

@@ -21,6 +21,15 @@ create_lib <library> -ref_libs { <各個 .ndm> } -technology <tech.tf>
 
 以上是所有跟 library 相關的 commands，比較常用的是 `report_ref_libs`，可以用來查看我們設定的 ndm 是否都有匯入進來。如果漏了一些 ndm，也可以透過 `set_ref_libs` 來設定。
 
+> [!WARNING]
+> Library 記的是 ndm 的**絕對路徑**，就算建立時寫的是相對路徑也一樣。APR 資料夾改名或搬走之後，打開 library 會出現 `FILE-002`，要重新指定再存檔 :
+> ```tcl
+> open_lib <library>
+> set_ref_libs -library <library> -ref_libs { <各個 .ndm> }
+> report_ref_libs          ;# 每個 ndm 前面都要有 *
+> save_lib <library>
+> ```
+
 ### Technology File
 Technology file (`.tf`) 告訴工具這個製程的規則，不用自己寫，工廠會提供 :
 - 金屬堆疊層的結構 : 定義了 M1 ~ Mn 的順序、方向（水平 / 垂直）、pitch、width、spacing ...... 等

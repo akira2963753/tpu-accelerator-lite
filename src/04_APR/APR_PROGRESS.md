@@ -2,7 +2,9 @@
 
 工具：IC Compiler II W-2024.09-SP2，在 server 的 `04_APR` 逐行執行，不直接 source 整支腳本。
 
-**目前以 `04_APRv2/CHIP` 的 `fill3` 為準（2026-12-27），GDS 是 `CHIP_F3.gds`。** 過程看「重排 bump」那一段。舊版 `04_APR/CHIP_R4`（`fill5`、`CHIP_F5.gds`）保留，它的 bump 間距沒過。重做之前先看「踩過的坑」。
+**目前以 `04_APR/CHIP` 的 `fill3` 為準（2026-12-27），GDS 是 `CHIP_F3.gds`。** 過程看「重排 bump」那一段。重做之前先看「踩過的坑」。
+
+**2026-12-27 21:11 起，`04_APRv2` 改名成 `04_APR`，舊版（`CHIP_R4`、`CHIP_F5.gds`）已刪除。** 下面紀錄裡的 `04_APRv2` 就是現在的 `04_APR`，`04_APR` 是已經刪掉的舊版。
 
 | 步驟 | 狀態 |
 |---|---|
@@ -1320,6 +1322,7 @@ ADFP 給的 stdcell、IO、SRAM 只有接腳，沒有電晶體，所以把 700 �
 | 在有舊變數的 session 直接 source 腳本 | `place_macros.tcl` 的 `a` 撞名，SRAM 沒擺上去，後面全部要重做 | 腳本開頭 `unset`，每步做完先檢查再存檔 |
 | 重開 block 後直接跑 IR drop | 供電點不會留著，得到 93 / 85 mV 的假結果 | 先重設供電點再跑（實際約 5 mV） |
 | filler 清單用萬用字元 | 照字母排序，放出 307 萬顆 FILL1 | 自己由大排到小；放完查 `skipping the location` |
+| 直接把 APR 資料夾改名 | library 記的是 ndm 的絕對路徑，打開時四個都找不到 | 改名後用 `set_ref_libs` 重新指定，再 `save_lib` |
 | 繞線剛好 0 違反就去放 filler | 寄生電容變一點點，又出現 3 條違反 | 先補一點餘量再放 |
 
 ### DRC 與 dummy
@@ -1519,6 +1522,19 @@ source ./script/tcl/bump_map.tcl
 | `09_lvs.sh` | `sh script/09_lvs.sh CHIP_F1.gds` |
 
 - post-sim 的路徑（`TESTBED.sv`、`05_POST/file.f`）改指向 `04_APRv2`，server 要一起改。
+
+## `04_APRv2` 改名成 `04_APR`（2026-12-27 21:11–21:37，專案負責人同意）
+
+| 做了什麼 | 結果 |
+|---|---|
+| 查有沒有連到舊資料夾的連結 | 沒有；四個 ndm 兩邊完全相同 |
+| `CHIP` 的 ndm 路徑 | 記的是絕對路徑，改名後報 `FILE-002`。用 `set_ref_libs` 重新指定，再 `save_lib`；block 沒有動 |
+| `TESTBED.sv`、`05_POST/file.f` | 改回 `../04_APR/`，server 和本機都改了 |
+| `icv/lvs*` 裡的 6 個絕對路徑連結 | 已改成新路徑 |
+| 重算 `fill3` 的 timing | setup +2.817 ps、hold +0.629 ps，0 違反，和改名前相同 |
+| Post-sim | 編譯 0 error，SDF 有讀進來，第一筆 PASS（1748 cycle，和之前相同），之後就停掉，沒有重跑全部 |
+| 舊的腳本和 SDC | 包成 `04_APR/script/v1.tgz` |
+| 刪除 | 舊版 `04_APR` 整個資料夾 |
 
 ## 還沒做
 
