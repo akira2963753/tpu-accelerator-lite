@@ -2,7 +2,7 @@
 
 TPU-Lite is a 32 × 32 weight-stationary systolic array accelerator [1], [5] that computes with reduced-precision operands. Each 8-bit weight is stored as a 5-bit code, so every processing element needs only a 5 × 5 multiplier.
 
-This repository contains the RTL, a Python compiler and bit-true model, and the verification environment. The design has also been taken through synthesis and place and route in a 16 nm FinFET process. Those scripts and results are not included because they depend on foundry data.
+This repository contains the RTL, a Python compiler and bit-true model, and the verification environment. The design has also been taken through synthesis and place and route in a 16 nm FinFET process. The scripts, reports, and layout are not included because they depend on foundry data.
 
 <div align="center">
 
@@ -148,6 +148,25 @@ All four networks stay within 0.2 points of FP32.
 The compiler truncates weights to 8 bits instead of rounding them. The fixed 1 in the RPE stands for the average of the dropped bits [4], so rounding first would shift every weight up by about half an LSB. With rounding, ResNet-18 falls to 66.69% and AlexNet to 31.31%, because most of their weights are close to 0.
 
 The MLP was also evaluated with the full bit-true hardware model, which adds 4-bit activations, integer requantization, and accumulator widths. It reaches **97.46%**, 0.52 points below FP32.
+
+### Area
+
+The table shows the share of each block in the total cell area after synthesis, including the I/O pads.
+
+<div align="center">
+
+| Block | Area share | Contents |
+|:---:|:---:|---|
+| Unified buffer | 44.0% | 256 KB, 96 SRAM macros |
+| Weight memory | 29.3% | 160 KB, 64 SRAM macros |
+| Systolic array | 10.8% | 32 × 32 RPEs |
+| Accumulator | 7.7% | Partial sum accumulation and bias |
+| I/O pads | 4.3% | Signal pads |
+| Other logic | 3.8% | System control, WPU, data setup, requantization, and I/O bridge |
+
+</div>
+
+The SRAM macros take 73.0% of the total. Of the standard cell area, the systolic array takes 47.7% and the accumulator 33.9%.
 
 ### Verification
 
