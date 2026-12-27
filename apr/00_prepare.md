@@ -1,14 +1,276 @@
 # 進入 APR 前的準備
+APR (Automatic Place and Route) 把合成出來的 netlist 變成可以製造的版圖。工具要知道三件事 : **有哪些 cell、怎麼接、要跑多快**。這一篇就是把這三種資料準備好。
+
+名詞不熟的話，先看 [00_basics.md](00_basics.md) 的 I 到 III。
+
 ## 整體流程
-整個 APR 從合成的 netlist 和 SDC 開始，在 ICC2 做完 01 ~ 06，再補 dummy metal、重看時序，最後才是 sign-off。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figs/apr_flow_dark.svg">
   <img src="figs/apr_flow.svg" alt="APR Flow">
 </picture>
 
+| 步驟 | 做什麼 | 主要的輸入 | 產出 |
+| :--- | :--- | :--- | :--- |
+| Synthesis | RTL 變成邏輯閘 | RTL, `.db`, SDC | Netlist, SDC |
+| Prepare | 轉 library、整理約束 | `.db`, `.lef`, `.tf`, SDC | `.ndm`, 清理過的 SDC |
+| Design Setup | 全部讀進 ICC2 | Netlist, `.ndm`, `.upf`, RC 檔 | 第一個 block |
+| Design Planning | 決定大小、擺 macro、畫電源 | Pad 的順序 | Floorplan |
+| Placement | 擺 standard cell | | 合法的擺放 |
+| CTS | 長 clock tree | | 真的 clock 延遲 |
+| Route | 把線畫出來 | Antenna rule | 沒有違反的繞線 |
+| DFM | 補滿空隙 | Filler cell | 完整的 layout |
+| Dummy Fill | 補金屬密度 | Fill 的規則檔 | 最後的 GDS |
+| Sign-off | 最後檢查 | DRC, LVS 規則檔 | 通過的報告 |
+
+流程不是一直往前走的。後面發現問題常常要回到前面，**越晚發現，要重做的就越多**，所以每一步都要檢查完再往下。
+
+## I. 準備 NDM
+IC Compiler II 不直接吃 db 檔，而是用 ndm 當作 cell library，因此我們必須要把所有的 db 檔都轉成 ndm 檔，包括 stdcell、stdio 以及 sram。
+
+合成只在乎 cell 有多快，所以 `.db` 就夠了。APR 還要知道 cell 長什麼樣子才擺得上去，因此 ndm 把 timing 和 physical 的資料放在一起，轉換時要準備三種檔案 :
+
+| 檔案 | 提供什麼 |
+| :--- | :--- |
+| `.db` | Timing 和 power，每個 PVT corner 一個檔 |
+| `.lef` | Cell 的外框、pin 的位置、不能繞線的區域 |
+| `.tf` | Technology file，定義金屬層和 site |
+
+轉換用的工具是 **Library Manager (`lm_shell`)**，不是在 `icc2_shell` 裡面做。
+
+### 一個 ndm 的做法
+```tcl
+create_workspace -flow normal -technology <tech.tf> <workspace>
+
+read_db <各個 corner 的 .db>
+read_lef <cell.lef>
+
+check_workspace
+commit_workspace -output <name>.ndm
+```
+建立 workspace、讀檔、檢查、輸出，就這四步。適合 SRAM 這種只有一組 cell 的情況。
+
+### 一次做很多個
+Standard cell 這種檔案多的，可以用 `exploration` flow，讓工具自己分組 :
+```tcl
+create_workspace -flow exploration -technology <tech.tf> <workspace>
+
+read_db { ... }
+read_lef -convert_sites {{<lef 的 site> <tf 的 site>}} { ... }
+
+group_libs
+process_workspaces -check_options "-allow_missing"
+```
+- `-convert_sites` : `.lef` 和 technology file 的 site 名稱不一樣時，要換成同一個，cell 才擺得上 row。
+- `group_libs` : 把同一組 cell 的不同 corner 合成一個 ndm。
+- `-allow_missing` : `.db` 和 `.lef` 的 cell 沒有完全對上時，還是繼續做。
+
+跑完看 log，要有 `Workspace check succeeded!`，而且成功的數量要等於全部的數量。只要製程檔案沒有換，**這一步只需要做一次**。
+
+> [!NOTE]
+> 只有 `.lef` 沒有 `.db` 的 cell (例如 bump，它只是一塊金屬)，會被另外放進名稱有 `physical_only` 的 ndm。建立 library 時不要漏掉。
+
+> **以 TPU 為例**
+>
+> 一共跑三支腳本，得到四個 ndm，都讀 5 個 corner 的 `.db` (ss 和 ff 各有 125°C 和 -40°C，再加上 tt 25°C) :
+>
+> | 資料夾 | 腳本 | 產生的 ndm |
+> | :--- | :--- | :--- |
+> | `db2ndm` | `create_ndm_stdcell.tcl` | `N16ADFP_StdCell.ndm` |
+> | `db2ndm` | `create_ndm_stdio.tcl` | `N16ADFP_StdIO.ndm`, `ADFP_stdIO_physical_only.ndm` |
+> | `sram2ndm` | `sram_db2ndm.tcl` | `sram.ndm` |
+
+## II. IO Pad
+合成出來的 design 只有 core。Core 的電壓低、驅動力小，不能直接接到晶片外面，所以每個訊號都要經過一顆 IO pad，負責三件事 :
+- **電壓轉換** : Core 用低電壓，外面用高電壓。
+- **驅動力** : 要推得動封裝和電路板上的負載。
+- **ESD 保護** : 擋住靜電，不讓它打壞裡面的電路。
+
+一顆雙向的 pad 通常有這些腳，接法決定它是輸入還是輸出 :
+
+| Pin | 意思 | 當輸入 | 當輸出 |
+| :---: | :--- | :---: | :---: |
+| `PAD` | 晶片外部的接點 | 外面進來 | 送到外面 |
+| `C` | 送進 core 的資料 | 接 core | 不接 |
+| `I` | Core 送出來的資料 | 0 | 接 core |
+| `IE` | Input enable | 1 | 0 |
+| `OEN` | Output enable (active low) | 1 | 0 |
+
+包 pad 有兩種做法，第一種是把 IO pad 包裝好後跟著 design 一起拿去合成，第二種則是在合成後的 netlist 上，直接包上 IO pad。第一種的好處是合成時就看得到 pad 的延遲。
+
+> **以 TPU 為例**
+>
+> ADFP 只有 `PDCDG_V` 和 `PDCDG_H` 兩種 pad。看到 V 就代表這個 pad 要放在上下，H 則是放在左右兩側，整個流程都是這個邏輯。TPU 用的是第一種做法 :
+> ```verilog
+> // Input Pad
+> PDCDG_H ipad (
+>     .I(1'b0),
+>     .IE(1'b1),
+>     .OEN(1'b1),
+>     .PAD(data_i),
+>     .C(ioc_data_i)
+> );
+>
+> // Output Pad
+> PDCDG_H opad (
+>     .I(ioc_data_o),
+>     .IE(1'b0),
+>     .OEN(1'b0),
+>     .PAD(data_o),
+>     .C()
+> );
+> ```
+
+## III. 準備 Netlist 與 SDC
+Netlist 直接用合成的輸出。SDC 則要整理過，因為有些約束只在合成階段成立。
+
+> [!WARNING]
+> **Netlist 和 SDC 要來自同一次合成。** 重新合成後兩個檔案要一起換，只換一個的話 port 或 cell 名稱可能對不上。
+
+### 要拿掉的約束
+
+| 指令 | 為什麼要拿掉 |
+| :--- | :--- |
+| `set_operating_conditions` | APR 的電壓和溫度由每個 corner 設定，留著會把 corner 的值蓋掉，**而且不會報錯** |
+| `set_wire_load_model` | 合成時不知道線多長才用猜的，APR 有真的位置可以算 |
+| `set_ideal_network`, `set_dont_touch_network` | 合成時沒有 clock tree，才把 clock 當理想。留著的話工具不會去長 clock tree |
+| `set_fix_hold` | 要不要修 hold，由 scenario 決定 |
+
+### 要保留的約束
+
+| 指令 | 意思 |
+| :--- | :--- |
+| `create_clock` | Clock 的週期 |
+| `set_input_delay` | 訊號進晶片之前，外面已經用掉多少時間 |
+| `set_output_delay` | 訊號出晶片之後，外面還需要多少時間 |
+| `set_input_transition` | 輸入訊號的上升下降有多慢 |
+| `set_load` | 輸出要推多大的負載 |
+| `group_path` | 把 IO 路徑分開最佳化 |
+
+`set_input_delay` 和 `set_output_delay` 是在**分時間** : 一個 cycle 由晶片內外一起用，外面分走越多，裡面剩下的就越少。包了 pad 之後特別要注意，因為輸出 pad 自己就很慢。
+
+> [!NOTE]
+> **包了 pad 之後，IO 的環境也要跟著改**
+>
+> 輸入的外面是電路板或另一顆晶片，所以用 `set_input_transition`，不要再用 core 的 cell 當 `set_driving_cell`。輸出的 `set_load` 也不能用晶片內部那種很小的電容。
+
+> **以 TPU 為例**
+>
+> 這次的 SDC 只有 `set_operating_conditions` 和 clk 的 `set_ideal_network` 要拿掉，用 `sed` 直接產生 :
+> ```bash
+> sed -e 9,12d -e /ideal_net/d ../02_SYN/Netlist/CHIP_syn.sdc > mcmm/CHIP.sdc
+> ```
+> `9,12d` 是我們這份 SDC 裡的行號，換專案要先打開檔案確認。保留的值 :
+>
+> | Constraint | 值 |
+> | :--- | :---: |
+> | `create_clock` | 1 ns |
+> | `set_input_delay` / `set_output_delay` | 0.4 ns |
+> | `set_input_transition` | data 0.2 ns，clk 0.1 ns |
+> | `set_load` | 1 pF |
+>
+> Setup uncertainty 在每個階段的值 : 合成 0.20、寫出 SDC 0.10、placement 0.14、CTS 之後 0.10 ns。
+
+## IV. 準備 MCMM
+Corner 和 scenario 的觀念在 [00_basics.md](00_basics.md) 的 III。這裡要準備的是檔案，通常分成四個 :
+
+| 檔案 | 內容 |
+| :--- | :--- |
+| `mcmm.tcl` | 建立 mode, corner, scenario，再依序讀入下面三個檔 |
+| `corner_<slow>.tcl` | 慢 corner 的電壓、溫度、RC、derate |
+| `corner_<fast>.tcl` | 快 corner 的電壓、溫度、RC、derate |
+| `.sdc` | 上一節清理過的 SDC |
+
+一個 corner 檔大概長這樣 :
+```tcl
+set_parasitic_parameters -early_spec <rc> -late_spec <rc>
+set_temperature <temp>
+set_process_number 1
+set_voltage <voltage> -object_list <supply net>
+set_timing_derate -early <value> -cell_delay -net_delay
+```
+
+> **以 TPU 為例**
+>
+> | | `max` | `min` |
+> | :--- | :---: | :---: |
+> | Core / IO 電壓 | 0.72 / 1.62 V | 0.88 / 1.98 V |
+> | 溫度 | 125 °C | -40 °C |
+> | RC | `rcworst` | `rcbest` |
+> | Derate | early 0.95 | late 1.05 |
+>
+> 檔案在 `src/04_APR/mcmm/`。IO 電壓不在 corner 檔裡，是 02 的 `pns.tcl` 才設定的。
+
+## V. 準備 IO Constraint
+IO constraint 決定每顆 pad 放在哪一邊、順序是什麼。除了訊號 pad，還有兩種電源 pad 要自己加 :
+
+| Pad | 供電給誰 | 電壓 |
+| :--- | :--- | :--- |
+| Core power pad | 晶片內部的 core | 低 |
+| IO power pad | IO pad 和 ESD 電路 | 高 |
+
+### Core Power Pad 要幾組 ?
+由 design 的功耗來決定 :
+```
+需要的電流 = 功耗 ÷ core 電壓
+Pad 的數量 = 需要的電流 × 餘裕 ÷ 每顆 pad 能承受的電流
+```
+功耗可以用 Design Compiler 搭配 saif 檔得到較為準確的值，再往上抓 1 ~ 1.5 倍的餘裕；每顆 pad 能承受的電流，在 pad 的文件裡可以找到。
+
+舉個例子，假設功耗 0.8 W、電壓 0.8 V，電流就是 1 A。餘裕抓 1.5 倍，每顆 pad 可以走 50 mA，就需要 30 顆 VDD，VSS 也要一樣多。這也是大晶片會用 flip chip 的原因 : 四個邊放不下這麼多 pad，改用整面的 bump 供電。
+
+### IO Power Pad 要幾組 ?
+根據 https://yodalee.me/2025/05/aprmaterial/ 給的建議，IO pad、core power pad 以及 IO power pad 應各佔三分之一。它有提到這是相對穩定的方法，確保信號不會有問題。
+
+這個比例適合當作**沒有資料時的起點**。真正決定數量的是有多少輸出會同時切換 (SSO, Simultaneous Switching Output)、外面的負載多大，還有 pad 文件的規定。
+
+### 怎麼擺
+- Power pad 要**平均且交錯**，四個邊盡量一樣多，避免有地方離電源太遠。
+- Clock 的兩邊盡量放 VDD / VSS 或安靜的訊號夾住，避免別的訊號干擾。
+- Clock pad 放在到各處都不會太遠的位置，CTS 才好做。
+- 同一組 bus 放在一起，而且靠近使用它的電路。
+
+擺放的順序寫在一個檔案裡，一邊一段 :
+```tcl
+ioring.left
+{{order_only}
+<pad 1>
+<pad 2>
+...
+}
+;
+```
+`order_only` 表示只管順序，確切的位置由工具決定。**四邊是順時針排的** : 左邊由下往上、上面由左往右、右邊由上往下、下面由右往左。
+
+> **以 TPU 為例**
+>
+> 在 ADFP 中，一顆 core power pad 就包含一組 VDD / VSS，跟成熟製程要分開放不一樣。我們一開始規劃 8 組，最後用 **6 組 core power pad** (上下各 3 顆) 加 **4 組 IO power pad** (四邊各 1 顆)，core 主要靠 bump 直接供電 :
+> ```tcl
+> create_cell {core_power1 core_power2 core_power3 core_power4 core_power5 core_power6} N16ADFP_StdIO/PVDD1CDGM_V
+> create_cell {io_power1 io_power3} N16ADFP_StdIO/PVDD2CDGM_H
+> create_cell {io_power2 io_power4} N16ADFP_StdIO/PVDD2CDGM_V
+> ```
+> Clock 和 reset 放在左邊最前面。完整的順序在 `src/04_APR/CHIP.io`。
+
+## VI. 開始之前的檢查
+
+| 要有的東西 | 怎麼確認 |
+| :--- | :--- |
+| 每一種 cell 的 ndm | 包含只有 physical 的 |
+| 合成後的 netlist | 合成的 timing 是用**慢 corner** 算的，而且有過 |
+| 清理過的 SDC | 沒有上面要拿掉的指令 |
+| UPF | 每一組電源都有定義 |
+| MCMM 的檔案 | 至少一個 setup 和一個 hold 的 scenario |
+| IO constraint | Pad 名稱跟 netlist 一樣 |
+
+> [!WARNING]
+> **合成一定要確認用的是哪個 corner**
+>
+> DC 的 `target_library` 如果同時放了快和慢的 library，它可能會用到快的那個，合成看起來過了，到 APR 才大量違反。打開合成的 timing report，看上面寫的 library 名稱最準。
+
+## 附錄 : TPU 專案紀錄
 ### 每個步驟需要的檔案
-編號就是 `src/04_APR/script/` 裡腳本的編號，`tcl/` 是 `script/tcl/`。製程檔案的完整路徑在 VII。圖上的 Dummy Fill 包含 07、10 和 STA，Sign-off 包含 08 以後的步驟。
+編號是 `src/04_APR/script/` 裡腳本的編號，`tcl/` 是 `script/tcl/`。
 
 | Step | 需要的檔案 | 產出 |
 | :--- | :--- | :--- |
@@ -28,318 +290,35 @@
 | LVS | `CHIP_F1.gds`, `CHIP_pr_lvs.v`, 各 IP 的 SPICE, LVS 規則檔 (`09_lvs.sh`) | `icv/lvs3`, `icv/lvs4` |
 | Post-sim | `CHIP_pr.v`, `CHIP_pr.sdf`, 各 IP 的 Verilog model, testbench (`05_POST/`) | 模擬 log |
 
-> [!NOTE]
-> **為什麼補完 dummy 還要再看一次時序？**
->
-> dummy metal 會增加線的寄生電容，讓路徑變慢。這次原本 setup 0 違反，補完 dummy 變成 -30 ps、152 條違反，所以**一定要把 dummy 讀回 ICC2 重算**。有違反就手動 ECO，再從 06 補 filler 重跑下來。
-
-> [!NOTE]
-> **06 之後還有一個小步驟**
->
-> 輸出 GDS 之前，用 `script/tcl/signoff_fix.tcl` 的 `check_signoff` 先檢查 via 包覆。這次找到 86 個，修到 0 才往下走。
-
-## I. Prepare ndm
-在先進製程中，IC Compiler II 不在吃 db 檔，而是改成 ndm 檔，因此我們必須要把所有的 db 檔都轉成 ndm 檔，包括 stdcell、stdio 以及 sram。
-
-一個 ndm 裡面同時有 timing 和 physical 的資料，所以轉換時要準備三種檔案 :
-
-| 檔案 | 提供什麼 |
-| :--- | :--- |
-| `.db` | Timing 和 power，每個 PVT corner 一個檔 |
-| `.lef` | Cell 的外框、pin 的位置、不能繞線的區域 |
-| `.tf` | Technology file，定義金屬層和 site |
-
-轉換用的工具是 **Library Manager (`lm_shell`)**，不是在 `icc2_shell` 裡面做。我們一共跑三支腳本，得到四個 ndm :
-
-| 資料夾 | 腳本 | 讀入的 `.lef` | 產生的 ndm |
-| :--- | :--- | :--- | :--- |
-| `db2ndm` | `create_ndm_stdcell.tcl` | StdCell | `N16ADFP_StdCell.ndm` |
-| `db2ndm` | `create_ndm_stdio.tcl` | StdIO, BondPad | `N16ADFP_StdIO.ndm`, `ADFP_stdIO_physical_only.ndm` |
-| `sram2ndm` | `sram_db2ndm.tcl` | SRAM | `sram.ndm` |
-
-三支腳本都讀 5 個 corner 的 `.db` : ss 0.72V、ff 0.88V 各有 125°C 和 -40°C，再加上 tt 0.8V 25°C。
-
-> [!NOTE]
-> **為什麼 stdio 會產生兩個 ndm ?**
->
-> Bond pad (bump) 只有 `.lef`，沒有 `.db`，因為它只是一塊金屬，沒有 timing。Library Manager 會把這種只有 physical 的 cell 另外放進 `ADFP_stdIO_physical_only.ndm`。**02 放 bump 會用到，`create_lib` 時不能漏掉。**
-
-### SRAM 的轉換
-SRAM 最單純，一個 workspace 就對應一個 ndm，流程就是建立 workspace、讀檔、檢查、輸出 :
-```tcl
-create_workspace -flow normal -technology $TECH_FILE SRAM_WORKSPACE
-
-read_db $DB_FILES
-read_lef $LEF_FILE
-
-check_workspace
-commit_workspace -output "./sram.ndm"
-report_lib ./sram.ndm
-```
-這支腳本用的是相對路徑，所以要先把 `.tf`、`.lef` 和 5 個 `.db` 複製到 `sram2ndm` 裡面。
-
-### StdCell 與 StdIO 的轉換
-這兩支腳本幾乎一樣，只差在讀入的檔案。它們用的是 `exploration` flow，讓工具自己分組，再一次產生所有的 ndm :
-```tcl
-create_workspace -scale_factor 10000 -flow exploration \
-    -technology N16ADFP_APR_ICC2_11M.10a_addPW.tf ADFP_stdIO
-
-# 設定每一層的 routing_direction、track_offset 以及 site (跟 01 的設定一樣)
-
-read_db { ... }
-read_lef -convert_sites {{core unit}} -cell_boundary by_cell_size { ... }
-
-group_libs
-process_workspaces -check_options "-allow_missing"
-sh mv *.ndm icc2_cell_lib
-```
-- `-convert_sites {{core unit}}` : `.lef` 裡的 site 叫 `core`，technology file 裡叫 `unit`，要換成同一個名字，cell 才擺得上 row。
-- `group_libs` : 把同一組 cell 的不同 corner 合成一個 ndm，名字取 `.db` 檔名共同的開頭，所以會叫做 `N16ADFP_StdCell`。
-- `-allow_missing` : `.db` 和 `.lef` 的 cell 沒有完全對上時，還是繼續做。
-
-這裡用的 `.tf` 是 `db2ndm` 裡的 `_addPW` 版本，跟 01 `create_lib` 用的不是同一個檔案。
-
-### 執行與檢查
-```tcl
-# 先在 terminal 進到 db2ndm，打 lm_shell 開啟工具
-source create_ndm_stdcell.tcl
-```
-腳本最後一行是 `exit`，跑完會自動離開，所以 stdio 要重新開一次 `lm_shell` 再 `source create_ndm_stdio.tcl`。StdIO 那次只花了 17 秒。
-
-跑完看 `lm_output.txt`，要有這兩行，而且沒有 `Error`。以 StdIO 為例，兩個 ndm 都成功就是 `2/2` :
-```
-Workspace check succeeded!
-Information: 2/2 workspaces processed successfully (LMUI-044)
-```
-
-`lm_output.txt` 每次執行都會重寫，所以 stdcell 跑完要先看過，再跑 stdio。
-
-最後把 `icc2_cell_lib` 裡的三個和 `sram2ndm` 的 `sram.ndm` 複製到 APR 資料夾的 `NDM/`。ndm 是資料夾，要用 `cp -r`。只要製程檔案沒有換，**這一步只需要做一次**，之後的 APR 都可以直接用。
-
-## II. IO Pad
-對我們合成完的 design 進行 IO Pad 的包裝，而在 ADFP 中，我們只會有下面兩種 IO Pad (1) PDCDG_V (2) PDCDG_H，基本上來說，只要我們看到 V 就代表了這個 pin 要放在上下，而 H 則是放在左右兩側，整個流程中都是固定這樣的邏輯。
-- I : core 送到 output pad 的資料
-- IE : Input Enable 
-- OEN : Output Enable (active low)
-- PAD : chip 外部的 pin
-- C : Input pad 送進 core 的資料
-```verilog
-// Input Pad
-PDCDG_H ipad (
-	.I(1'b0),
-	.IE(1'b1),
-	.OEN(1'b1),
-	.PAD(data_i),
-	.C(ioc_data_i)
-);
-
-// Output Pad
-PDCDG_H opad (
-	.I(ioc_data_o),
-	.IE(1'b0),
-	.OEN(1'b0),
-	.PAD(data_o),
-	.C()
-);
-```
-
-然後這裡有兩種做法，第一種是我們把 IO Pad 包裝好後跟著 design 一起拿去合成，第二種方法則是在 design 合成後的 netlist 上，直接包上 IO Pad。
-
-## III. Prepare the netlist and sdc file 
-準備好合成後的 verilog 檔案，並加入上述提到的 IO Pad 包裝即可。至於 sdc 的話我們需要進去把一些只適用於 design compiler 階段的 constraint 註解掉，像是以下這些指令都需要註解掉
-- `set_operating_conditions`
-- `set_wire_load_model`
-- `set_dont_touch_network`
-- `set_ideal_network`
-- `set_fix_hold`
-
-這次實際用到的 SDC 只有兩種要拿掉，用 `sed` 直接產生 APR 要用的版本 :
-
-| 指令 | 為什麼要拿掉 |
-| :--- | :--- |
-| `set_operating_conditions` | APR 的電壓和溫度由每個 corner 設定。SDC 比 corner 檔晚載入，**會把溫度蓋掉而且不會報錯** |
-| `set_ideal_network` (clk) | 合成時沒有 clock tree，才把 clk 當理想。APR 要做真的 clock tree，留著會影響 CTS |
-
-```bash
-sed -e 9,12d -e /ideal_net/d ../02_SYN/Netlist/CHIP_syn.sdc > mcmm/CHIP.sdc
-```
-
-`9,12d` 是我們這份 SDC 裡 `set_operating_conditions` 的行號，**換專案要先打開檔案確認**。
-
-> [!WARNING]
-> **netlist 和 SDC 要來自同一次合成**
->
-> 重新合成後兩個檔案要一起換，只換一個的話 port 或 cell 名稱可能對不上。
-
-### 要保留的 constraint
-| Constraint | 這次的值 |
-| :--- | :---: |
-| `create_clock` | 1 ns |
-| `set_input_delay` / `set_output_delay` | 0.4 ns |
-| `set_input_transition` | data 0.2 ns，clk 0.1 ns |
-| `set_load` | 1 pF (晶片外面的負載) |
-| `group_path` | `IN`, `OUT` 分開看 |
-
-> [!NOTE]
-> **包了 pad 之後**
->
-> 輸入的外面是板子或另一顆晶片，所以用 `set_input_transition`，不要再用 core 的 cell 當 `set_driving_cell`。輸出的 `set_load` 也不能用晶片內部那種很小的電容。
-
-### 隨階段改變的 uncertainty
-| Stage | Setup uncertainty | Clock |
-| :---: | :---: | :---: |
-| 合成 | 0.2 ns，多留給繞線 | ideal |
-| 寫出 SDC | 0.1 ns | ideal |
-| Placement | 0.14 ns，留給 crosstalk | ideal |
-| CTS 之後 | 0.1 ns | 真實的 clock tree |
-
-越前面不知道的東西越多，所以留越多。CTS 之後 skew 已經算進去，就要調小。
-
-## IV. Multi-Corner Multi Mode
-晶片在不同的電壓、溫度和製程條件下速度不一樣，所以 ICC2 要同時看好幾種條件 :
-- **Mode** : 晶片的工作模式，例如正常運作或測試模式，我們只有一種 `Mfunc`
-- **Corner** : 一組電壓、溫度、RC 條件，我們有最慢的 `max` 和最快的 `min`
-- **Scenario** : 一個 mode 加一個 corner，時序就是一個 scenario 一個 scenario 去看
-
-| | `Mfunc:max` | `Mfunc:min` |
-| :--- | :---: | :---: |
-| 看什麼 | **Setup** | **Hold** |
-| Core 電壓 | 0.72 V | 0.88 V |
-| IO 電壓 | 1.62 V | 1.98 V |
-| 溫度 | 125 °C | -40 °C |
-| RC | `rcworst` | `rcbest` |
-| Derate | early 0.95 | late 1.05 |
-
-setup 怕太慢，所以用最慢的條件檢查；hold 怕太快，所以用最快的條件檢查。Derate 則是再把其中一邊算得悲觀一點，留給晶片上每個地方的差異。
-
-### 要準備的檔案
-| 檔案 | 內容 |
-| :--- | :--- |
-| `mcmm/CHIP.mcmm.tcl` | 建立 mode, corner, scenario，再依序讀入下面三個檔 |
-| `mcmm/CHIP.corner_max.tcl` | `max` 的電壓、溫度、RC、derate |
-| `mcmm/CHIP.corner_min.tcl` | `min` 的電壓、溫度、RC、derate |
-| `mcmm/CHIP.sdc` | 上一節清理過的 SDC，兩個 scenario 讀同一份 |
-
-以 `CHIP.corner_max.tcl` 為例 :
-```tcl
-set_parasitic_parameters -early_spec rcworst -late_spec rcworst
-set_temperature 125
-set_process_number 1
-set_voltage 0.72 -object_list VDD
-set_timing_derate -early 0.95 -cell_delay -net_delay
-```
-
-IO 電壓不在 corner 檔裡，是 02 的 `pns.tcl` 才設定的。
-
-## V. 準備 IO Constraint
-IO Constraint 包含了整個外部的 IO Pad、Core Power Pad 以及 IO Power Pad 的擺放位置，Core Power Pad 是 chip 內部 core 的供電 pad (0.8V)，而 IO Power Pad 則是 chip 外部 IO Pad 或是 ESD 的供電 Pad (1.8V)，因此在這一步我們除了要決定擺放的位置，還要決定 Core Power Pad 以及 IO Power Pad 共需要幾組才夠。
-
-### Core Power Pad 要幾組 ? 
-由於 Core Power Pad 是供給內部 core 的，所以當然要按照 design 的 power 來做決定，相對容易的流程是我們可以透過 Design Compiler 搭配 saif 檔的方式，得到較為準確的功耗值，當然我們可以在向上推估個 1 ~ 1.5 倍的餘裕空間。接著在 Pad 的文件裡，能找到 VDD/VSS Pad 所能承受的電流或是功率，用這樣去算所需的 VDD/VSS 對數，而在 ADFP 中與成熟製程不同的是一組 power 就代表一組 VDD / VSS 了。
-
-### IO Power Pad 要幾組 ?
-根據 https://yodalee.me/2025/05/aprmaterial/ 給的建議 IO Pad Core Power Pad 以及 IO Power Pad 應要各三分之一，當然它有提到這是相對穩定的方法，確保信號不會有問題。
-
-而決定好後，可以先撰寫 `create_power_pad.tcl` 如下所示 : 
-```tcl
-create_cell {core_power1 core_power2 core_power5 core_power6} N16ADFP_StdIO/PVDD1CDGM_H
-create_cell {core_power3 core_power4 core_power7 core_power8} N16ADFP_StdIO/PVDD1CDGM_V
-create_cell {io_power1 io_power3} N16ADFP_StdIO/PVDD2CDGM_H
-create_cell {io_power2 io_power4} N16ADFP_StdIO/PVDD2CDGM_V
-```
-
-> [!NOTE]
-> 上面是一開始規劃的 8 組。TPU 最後用 **6 組 core power pad** (上面 3 組、下面 3 組，都是 `_V`) 加 4 組 IO power pad，core 主要靠 bump 直接供電。最新版在 `src/04_APR/CHIP.io` 和 `create_power_pad.tcl`。
-
-### 如何擺放與撰寫 CHIP.io
-決定好 Pad 的數目後，接下來我們就可以來撰寫擺放的位置，通常我們會希望 Power Pad 的擺放要平均且交錯，避免出現離電源太遠而缺乏供電的問題，並且四個邊要盡量平均，然後在 clock 的兩邊盡量放上 VDD VSS 夾住，避免有其他訊號跑進來干擾 clock，並且 clock 擺放的位置也要盡量在最短的路徑上，這樣 CTS 才會好做 (可以未來再回來調整)，`CHIP.io` 的撰寫如下所示。
-
-```Tcl
-ioring.left
-{{order_only}
-core_power1
-ipad_clk
-ipad_rst_n
-io_power1
-ipad_host_type_0
-ipad_host_type_1
-ipad_host_valid
-core_power2
-ipad_host_out_ready
-ipad_host_data_i_0
-}
-;
-
-ioring.top
-{{order_only}
-core_power3
-ipad_host_data_i_1
-ipad_host_data_i_2
-io_power2
-ipad_host_data_i_3
-ipad_host_data_i_4
-core_power4
-ipad_host_data_i_5
-ipad_host_data_i_6
-ipad_host_data_i_7
-}
-;
-
-ioring.right
-{{order_only}
-core_power5
-opad_host_data_o_0
-opad_host_data_o_1
-io_power3
-opad_host_data_o_2
-core_power6
-opad_host_data_o_3
-opad_host_data_o_4
-opad_host_data_o_5
-}
-;
-
-ioring.bottom
-{{order_only}
-core_power7
-opad_host_data_o_6
-opad_host_data_o_7
-io_power4
-opad_host_ready
-opad_host_out_valid
-core_power8
-opad_busy
-opad_done
-}
-;
-```
-
-## VI. 工作資料夾
+### 工作資料夾
 在 server 的 `Desktop/tpu/` 底下，新開一個 APR 資料夾，跑 01 之前要有這些東西 :
 
-| 檔案 / 資料夾 | 內容 | 從哪裡來 |
-| :--- | :--- | :--- |
-| `CHIP.v` | 合成後的 netlist，約 50 MB | `02_SYN/Netlist/CHIP_syn.v` |
-| `CHIP.upf` | VDD, VSS, VDDPST 三個電源 | 自己寫 |
-| `CHIP.io` | 每個 pad 放在哪一邊、順序 | 自己寫，見 V |
-| `mcmm/CHIP.sdc` | 清理過的 SDC | `02_SYN/Netlist/CHIP_syn.sdc`，見 III |
-| `mcmm/CHIP.mcmm.tcl` | 建立 mode, corner, scenario | 自己寫，見 IV |
-| `mcmm/CHIP.corner_max.tcl`, `CHIP.corner_min.tcl` | 每個 corner 的 PVT, RC, derate | 自己寫，見 IV |
-| `NDM/` | 4 個 reference library | 見 I |
-| `script/`, `script/tcl/` | 01 ~ 10 的腳本 | repo 的 `src/04_APR/script` |
+| 檔案 / 資料夾 | 從哪裡來 |
+| :--- | :--- |
+| `CHIP.v` | `02_SYN/Netlist/CHIP_syn.v`，約 50 MB |
+| `CHIP.upf`, `CHIP.io` | repo 的 `src/04_APR/` |
+| `mcmm/CHIP.sdc` | 用上面的 `sed` 產生 |
+| `mcmm/` 的其他三個檔 | repo 的 `src/04_APR/mcmm/` |
+| `NDM/` | 從 `db2ndm/icc2_cell_lib` 和 `sram2ndm` 複製，ndm 是資料夾，要用 `cp -r` |
+| `script/` | repo 的 `src/04_APR/script` |
 
 > [!WARNING]
-> **兩個 CHIP.v 不要搞混**
->
-> `01_RTL/CHIP.v` 只有 7 KB，是 RTL 的頂層。APR 要用的是合成後那份 50 MB 的 `CHIP_syn.v`，名字剛好一樣。
+> **兩個 CHIP.v 不要搞混。** `01_RTL/CHIP.v` 只有 7 KB，是 RTL 的頂層。APR 要用的是合成後那份 50 MB 的 `CHIP_syn.v`，只是改了名字。
 
-## VII. Server 檔案路徑
+### 轉 NDM 的細節
+- StdCell 和 StdIO 的 `.lef` 裡 site 叫 `core`，technology file 裡叫 `unit`，所以是 `-convert_sites {{core unit}}`。
+- 用的 `.tf` 是 `db2ndm` 裡的 `_addPW` 版本，跟 01 `create_lib` 用的不是同一個檔案。
+- `sram_db2ndm.tcl` 用相對路徑，要先把 `.tf`、`.lef` 和 5 個 `.db` 複製到 `sram2ndm` 裡面。
+- 腳本最後一行是 `exit`，stdio 要重新開一次 `lm_shell`。
+- `lm_output.txt` 每次執行都會重寫，stdcell 跑完要先看過，再跑 stdio。
+
+### Server 檔案路徑
 所有製程相關的檔案都在這個資料夾底下，以下的表格用 `$COL` 代替 :
 ```tcl
 set COL /usr/cad/ADFP/Executable_Package/Collaterals
 ```
 
-### Technology (`$COL/Tech`)
+#### Technology (`$COL/Tech`)
 
 | 用途 | 路徑 (`$COL/Tech/...`) | 哪一步用 |
 | :--- | :--- | :---: |
@@ -355,7 +334,7 @@ set COL /usr/cad/ADFP/Executable_Package/Collaterals
 | LVS | `LVS/N16ADFP_LVS_ICV/MAIN_DECK/N16ADFP_LVS_ICV` | 09 |
 | LVS 附屬檔 | `LVS/N16ADFP_LVS_ICV/` 的 `source.added`, `unit.cdl`, `MAIN_DECK/DFM/` | 09 |
 
-### IP (`$COL/IP`)
+#### IP (`$COL/IP`)
 
 | IP | 用途 | 路徑 (`$COL/IP/...`) | 哪一步用 |
 | :---: | :--- | :--- | :---: |
@@ -379,18 +358,7 @@ set COL /usr/cad/ADFP/Executable_Package/Collaterals
 
 DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/sim_ver/`。
 
-### NDM (APR 資料夾的 `NDM/`)
-
-| 檔案 | 內容 |
-| :--- | :--- |
-| `N16ADFP_StdCell.ndm` | Standard cell |
-| `N16ADFP_StdIO.ndm` | IO pad, power pad |
-| `ADFP_stdIO_physical_only.ndm` | Bond pad (bump)，只有 physical |
-| `sram.ndm` | SRAM |
-
-這四個怎麼產生的，見 I。
-
-### Project (`~/Desktop/tpu`)
+#### Project (`~/Desktop/tpu`)
 
 | 資料夾 | 內容 |
 | :--- | :--- |
@@ -405,6 +373,4 @@ DesignWare 的模擬檔不在 `$COL`，在 `/usr/cad/synopsys/synthesis/cur/dw/s
 | `sram2ndm` | 轉 SRAM 的 ndm |
 
 > [!WARNING]
-> **ICV 要在 tcsh 裡跑**
->
-> `icv` 的路徑只設在 tcsh，在 bash 會出現 `icv: command not found`。先打 `tcsh` 再跑 `10_fill_drc.sh` 和 `09_lvs.sh`。
+> **ICV 要在 tcsh 裡跑。** `icv` 的路徑只設在 tcsh，在 bash 會出現 `icv: command not found`。先打 `tcsh` 再跑 `10_fill_drc.sh` 和 `09_lvs.sh`。

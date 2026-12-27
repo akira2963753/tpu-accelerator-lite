@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 396" width="900" height="396" role="img" aria-label="Power network by layer">
+<style>
+text{font:15px "Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#e6edf3}
+.b{font-weight:600} .h{font-weight:600;font-size:18px} .m{fill:#a3adb8} .s{font-size:13.5px}
+.a{fill:none;stroke:#8b96a2;stroke-width:1.8} marker path{fill:#8b96a2}
+</style>
+<defs><marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z"/></marker></defs>
+<rect x="300" y="10" width="470" height="46" rx="8" fill="#e0ac3f" fill-opacity="0.16" stroke="#e0ac3f" stroke-width="1.6"/>
+<text x="318" y="39" class="b" text-anchor="start">AP</text>
+<text x="440" y="39" class="" text-anchor="start">Bump</text>
+<text x="752" y="39" class="m s" text-anchor="end">power enters here (flip chip)</text>
+<rect x="300" y="76" width="470" height="46" rx="8" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.6"/>
+<text x="318" y="105" class="b" text-anchor="start">Top metal</text>
+<text x="440" y="105" class="" text-anchor="start">Strap</text>
+<text x="752" y="105" class="m s" text-anchor="end">widest wires</text>
+<path class="a" d="M535.0 56v16" marker-end="url(#h)"/>
+<rect x="300" y="142" width="470" height="46" rx="8" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.6"/>
+<text x="318" y="171" class="b" text-anchor="start">Upper metal</text>
+<text x="440" y="171" class="" text-anchor="start">Mesh</text>
+<text x="752" y="171" class="m s" text-anchor="end">carries current across the core</text>
+<path class="a" d="M535.0 122v16" marker-end="url(#h)"/>
+<rect x="300" y="208" width="470" height="46" rx="8" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.6"/>
+<text x="318" y="237" class="b" text-anchor="start">Middle metal</text>
+<text x="440" y="237" class="" text-anchor="start">Strap</text>
+<text x="752" y="237" class="m s" text-anchor="end">feeds the macros</text>
+<path class="a" d="M535.0 188v16" marker-end="url(#h)"/>
+<rect x="300" y="274" width="470" height="46" rx="8" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.6"/>
+<text x="318" y="303" class="b" text-anchor="start">M1, M2</text>
+<text x="440" y="303" class="" text-anchor="start">Rail</text>
+<text x="752" y="303" class="m s" text-anchor="end">one per cell row</text>
+<path class="a" d="M535.0 254v16" marker-end="url(#h)"/>
+<path class="a" d="M535.0 320v16" marker-end="url(#h)"/>
+<rect x="300" y="340" width="470" height="46" rx="8" fill="#9aa5b1" fill-opacity="0.16" stroke="#9aa5b1" stroke-width="1.6"/>
+<text x="535" y="369" class="b" text-anchor="middle">Standard cells</text>
+<rect x="8" y="76" width="106" height="178" rx="8" fill="#9aa5b1" fill-opacity="0.16" stroke="#9aa5b1" stroke-width="1.6"/>
+<text x="61" y="161" class="b" text-anchor="middle">Core power</text>
+<text x="61" y="181" class="b" text-anchor="middle">pad</text>
+<rect x="150" y="76" width="112" height="178" rx="8" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.6"/>
+<text x="206" y="171" class="b" text-anchor="middle">Ring</text>
+<path class="a" d="M114 165.0h32" marker-end="url(#h)"/>
+<path class="a" d="M262 99.0h34" marker-end="url(#h)"/>
+<path class="a" d="M262 165.0h34" marker-end="url(#h)"/>
+<path class="a" d="M262 231.0h34" marker-end="url(#h)"/>
+<path d="M790 76V314" fill="none" stroke="#8b96a2" stroke-width="1.8" marker-end="url(#h)"/>
+<text x="804" y="94" class="m s" text-anchor="start">thick,</text>
+<text x="804" y="111" class="m s" text-anchor="start">low resistance</text>
+<text x="804" y="296" class="m s" text-anchor="start">thin,</text>
+<text x="804" y="313" class="m s" text-anchor="start">high resistance</text>
+</svg>

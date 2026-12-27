@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 952 166" width="952" height="166" role="img" aria-label="LVS compares two netlists">
+<style>
+text{font:15px "Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#1c2733}
+.b{font-weight:600} .h{font-weight:600;font-size:18px} .m{fill:#57636f} .s{font-size:13.5px}
+.a{fill:none;stroke:#78838f;stroke-width:1.8} marker path{fill:#78838f}
+</style>
+<defs><marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z"/></marker></defs>
+<rect x="14" y="10" width="190" height="60" rx="10" fill="#a8720f" fill-opacity="0.1" stroke="#a8720f" stroke-width="1.8"/>
+<text x="109" y="37" class="b" text-anchor="middle">Layout</text>
+<text x="109" y="56" class="m s" text-anchor="middle">GDS</text>
+<rect x="262" y="10" width="190" height="60" rx="10" fill="#2769aa" fill-opacity="0.1" stroke="#2769aa" stroke-width="1.8"/>
+<text x="357" y="37" class="b" text-anchor="middle">Extract</text>
+<text x="357" y="56" class="m s" text-anchor="middle">find devices and wires</text>
+<rect x="510" y="10" width="190" height="60" rx="10" fill="#a8720f" fill-opacity="0.1" stroke="#a8720f" stroke-width="1.8"/>
+<text x="605" y="37" class="b" text-anchor="middle">Layout netlist</text>
+<text x="605" y="56" class="m s" text-anchor="middle">what was drawn</text>
+<rect x="14" y="96" width="190" height="60" rx="10" fill="#66717d" fill-opacity="0.1" stroke="#66717d" stroke-width="1.8"/>
+<text x="109" y="123" class="b" text-anchor="middle">Verilog + SPICE</text>
+<text x="109" y="142" class="m s" text-anchor="middle">netlist and cells</text>
+<rect x="262" y="96" width="190" height="60" rx="10" fill="#2769aa" fill-opacity="0.1" stroke="#2769aa" stroke-width="1.8"/>
+<text x="357" y="123" class="b" text-anchor="middle">Translate</text>
+<text x="357" y="142" class="m s" text-anchor="middle">into one format</text>
+<rect x="510" y="96" width="190" height="60" rx="10" fill="#66717d" fill-opacity="0.1" stroke="#66717d" stroke-width="1.8"/>
+<text x="605" y="123" class="b" text-anchor="middle">Source netlist</text>
+<text x="605" y="142" class="m s" text-anchor="middle">what was designed</text>
+<path class="a" d="M204 40h54" marker-end="url(#h)"/>
+<path class="a" d="M452 40h54" marker-end="url(#h)"/>
+<path class="a" d="M700 40H730Q738 40 738 54V72H764" marker-end="url(#h)"/>
+<path class="a" d="M204 126h54" marker-end="url(#h)"/>
+<path class="a" d="M452 126h54" marker-end="url(#h)"/>
+<path class="a" d="M700 126H730Q738 126 738 112V94H764" marker-end="url(#h)"/>
+<rect x="768" y="53" width="170" height="60" rx="10" fill="#28794a" fill-opacity="0.1" stroke="#28794a" stroke-width="1.8"/>
+<text x="853" y="80" class="b" text-anchor="middle">Compare</text>
+<text x="853" y="99" class="m s" text-anchor="middle">devices, nets, ports</text>
+</svg>

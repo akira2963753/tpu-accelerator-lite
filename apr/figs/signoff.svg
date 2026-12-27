@@ -18,14 +18,14 @@ text{font:15px "Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#1c2733}
 <text x="580" y="294" class="h" text-anchor="start">Post-sim</text>
 <text x="900" y="293" class="m" text-anchor="end">function with real delay</text>
 <rect x="20" y="92" width="300" height="62" rx="10" fill="#a8720f" fill-opacity="0.1" stroke="#a8720f" stroke-width="1.8"/>
-<text x="170" y="120" class="b" text-anchor="middle">CHIP_F3.gds</text>
-<text x="170" y="140" class="m s" text-anchor="middle">layout with dummy fill</text>
+<text x="170" y="120" class="b" text-anchor="middle">Layout (GDS)</text>
+<text x="170" y="140" class="m s" text-anchor="middle">with dummy fill</text>
 <rect x="20" y="174" width="300" height="62" rx="10" fill="#2769aa" fill-opacity="0.1" stroke="#2769aa" stroke-width="1.8"/>
-<text x="170" y="202" class="b" text-anchor="middle">CHIP_pr_lvs.v</text>
-<text x="170" y="222" class="m s" text-anchor="middle">netlist with power pins</text>
+<text x="170" y="202" class="b" text-anchor="middle">Netlist for LVS</text>
+<text x="170" y="222" class="m s" text-anchor="middle">with power pins</text>
 <rect x="20" y="256" width="300" height="62" rx="10" fill="#2769aa" fill-opacity="0.1" stroke="#2769aa" stroke-width="1.8"/>
-<text x="170" y="284" class="b" text-anchor="middle">CHIP_pr.v, CHIP_pr.sdf</text>
-<text x="170" y="304" class="m s" text-anchor="middle">netlist and delay</text>
+<text x="170" y="284" class="b" text-anchor="middle">Netlist and SDF</text>
+<text x="170" y="304" class="m s" text-anchor="middle">cells and real delay</text>
 <path d="M440 41.0V191.0" fill="none" stroke="#78838f" stroke-width="1.8"/>
 <path d="M320 123.0H556" fill="none" stroke="#78838f" stroke-width="1.8" marker-end="url(#h)"/>
 <path d="M440 41.0H556" fill="none" stroke="#78838f" stroke-width="1.8" marker-end="url(#h)"/>
