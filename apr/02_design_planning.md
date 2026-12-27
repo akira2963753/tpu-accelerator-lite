@@ -224,7 +224,7 @@ create_placement
 | 0.45 | 0.92% | 19.0 M |
 | **0.35** | **0.42%** | 21.1 M |
 
-選 0.35，代價是線變長約 27%。GRC 是 global routing 時把晶片切成的小格子，overflow 就是某一格需要的線比放得下的多。
+選 0.35，代價是線變長約 27%。這張表是早期 netlist 量的，只用來比較三種設定。GRC 是 global routing 時把晶片切成的小格子，overflow 就是某一格需要的線比放得下的多。
 
 > [!NOTE]
 > `report_congestion -rerun_global_router` 在電源網路畫好之後會變很慢，先開多執行緒 : `set_host_options -max_cores 8`。
