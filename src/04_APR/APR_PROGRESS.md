@@ -1387,6 +1387,7 @@ source ./script/tcl/bump_map.tcl
 | PVT | 01 有 pad 電壓不符，`pns.tcl` 之後沒有 |
 | IR drop（只有 6 個電源 pad） | VDD 86.1 mV、VSS 89.5 mV |
 
+- Power ring 每組是 36 圈（腳本裡的 net 清單是 36 個），最外緣在 y = 76.856。2026-12-23 第一次手動跑時是 34 圈，最外緣在 84.856。
 - bump 位置改變後，`place_io` 會把 pad 跟著移到新的 bump 旁邊。例如 `core_power2` 的 x 現在是 803.6–869.6，舊版約 770。後面寫死 pad 或 bump 座標的腳本都要重寫。
 - `find_strap` 從 478 變 444，推測是 `core_power1` 移動後，原本凸出 strap 的那條 via 不再出現；清完後 DRC 一樣是基準值。
 - `OPT-069`（SRAM 的 `WTSEL`、`RTSEL` 沒接 tie cell）還在，03 的 `add_tie.tcl` 之後要確認。
