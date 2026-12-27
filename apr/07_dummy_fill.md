@@ -9,7 +9,7 @@ Layout 的功能已經完整了，但是還不能製造，因為金屬的分布�
   <img src="figs/cmp_fill.svg" alt="Cross section after polishing">
 </picture>
 
-所以規則會規定每一層、每一塊區域都要有**最低密度**。OD 和 poly 也有一樣的要求，因此 dummy 分成兩種 :
+所以規則會規定每一層、每一塊區域都要有**最低密度** (參考 [CMP Fill Synthesis: A Survey of Recent Studies](https://vlsicad.ucsd.edu/Publications/Journals/j84.pdf))。OD 和 poly 也有一樣的要求，因此 dummy 分成兩種 :
 
 | 種類 | 補什麼 |
 | :--- | :--- |

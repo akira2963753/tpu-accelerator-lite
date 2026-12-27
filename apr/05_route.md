@@ -24,7 +24,20 @@
 | Track assignment | 決定每條線走哪一條 track |
 | Detail route | 畫出真正的線和 via，再修 DRC |
 
-繞完之後，timing 變差主要是因為 **crosstalk** : 旁邊的線在切換時會拖慢自己 (觀念在 [00_basics.md](00_basics.md) 的 VI)。這在 03, 04 都還看不到，所以 03 才要先多留一點 uncertainty。
+### 為什麼繞完 timing 會變差
+主要是因為 **crosstalk**。兩條線靠得很近時，中間會有耦合電容，旁邊的線 (aggressor) 在切換時，會影響自己這條 (victim) :
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figs/crosstalk_dark.svg">
+  <img src="figs/crosstalk.svg" alt="Crosstalk slows down a victim net">
+</picture>
+
+- 兩條**往相反方向**切換 : victim 變慢，傷害 setup。
+- 兩條**往同方向**切換 : victim 變快，傷害 hold。
+
+上面說的是資料的線。如果被影響的是終點 FF 的 clock，結果會相反。
+
+線真的畫出來才知道誰在誰旁邊，03, 04 都還看不到，所以 03 才要先多留一點 uncertainty。想看更多可以參考 [Crosstalk delay](https://blogs.cuit.columbia.edu/p/crosstalk_delay/)。
 
 ## II. 跑之前的設定
 ```tcl
@@ -145,8 +158,21 @@ report_qor -summary
 | Max transition / capacitance | 在推不動的 cell 旁邊加 buffer | 要重繞 |
 | Antenna | 切斷長線，見下面 | 要重繞 |
 
+前兩招都是把 cell 換成同一種邏輯的另一個版本 :
+
+| | 選擇 | 換成更快的代價 |
+| :--- | :--- | :--- |
+| VT (臨界電壓) | HVT → SVT → LVT，越來越快 | Leakage 變大 |
+| Drive strength | D1, D2, D4, D8 ... | 面積變大，前一級的負載也變大 |
+
+換 VT 通常不會改變 cell 的外框和 pin 位置，擺放和繞線都不用動，所以**越到後期越常用這一招**。
+
+> **以 TPU 為例**
+>
+> Cell 名稱就看得出版本。`BUFFD8BWP16P90LVT` 是 : buffer、drive strength 8、16 nm 通道、gate pitch 90 nm、LVT。名稱後面沒有 `LVT` 的就是 SVT。
+
 ### Antenna
-製造的時候金屬是一層一層做上去的，過程中的電漿會讓金屬線累積電荷。線很長、又只接到 gate 時，電荷沒有地方去，就會從 gate 很薄的氧化層穿過去，把它打壞。
+製造的時候金屬是一層一層做上去的，過程中的電漿會讓金屬線累積電荷。線很長、又只接到 gate 時，電荷沒有地方去，就會從 gate 很薄的氧化層穿過去，把它打壞，這叫 [antenna effect](https://en.wikipedia.org/wiki/Antenna_effect)。
 
 規則看的是**金屬面積 ÷ gate 面積**，比例太大就違反。修法有三種 :
 

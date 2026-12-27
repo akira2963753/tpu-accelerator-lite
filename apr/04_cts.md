@@ -6,8 +6,6 @@
   <img src="figs/clock_skew.svg" alt="Ideal clock and real clock tree">
 </picture>
 
-Latency, skew, jitter, uncertainty 的意思在 [00_basics.md](00_basics.md) 的 V。
-
 ## I. 好的 Clock Tree 是什麼樣子
 
 | 希望 | 為什麼 |
@@ -67,7 +65,10 @@ set_app_options -name cts.compile.enable_local_skew -value true
 set_app_options -name cts.optimize.enable_local_skew -value true
 set_app_options -name clock_opt.hold_effort -value high
 ```
-第一行是 CRPR，把兩顆 FF 共同 clock 路徑上多扣的悲觀還回來 (觀念在 [00_basics.md](00_basics.md) 的 IV)。第二行是 useful skew，中間兩行是只管 local skew。
+- **第一行是 CRPR** (Clock Reconvergence Pessimism Removal) : 兩顆 FF 的 clock 前半段常常走**同一條路**，但是 [00_prepare.md](00_prepare.md) 的 IV 設的 derate 會把這一段同時當成快的和慢的，實際上不可能發生。打開之後，工具會把共同路徑上多扣的部分還回來。例如共同的那段是 0.20 ns，capture 那邊乘 0.95，就多扣了 0.01 ns。
+- **第二行是 CCD**，也就是上面的 useful skew。
+- **第三、四行**只管 local skew，不要求整顆晶片都一樣。
+- **最後一行**讓工具多花一點力氣修 hold。
 
 > **以 TPU 為例**
 >
@@ -159,7 +160,7 @@ report_clock_qor
 | Hold 違反非常多 | Skew 太大，或 hold 用的 cell 沒有開放 |
 | 輸出路徑全部違反 | 見 IV |
 
-長線可以這樣插 buffer，每隔一段距離一顆 :
+線的電阻和電容都跟長度成正比，所以沒有 buffer 的線，延遲大約跟**長度的平方**成正比。中間插 buffer 切成幾段，總延遲反而會變小。可以用這個指令，每隔一段距離插一顆 :
 ```tcl
 add_buffer_on_route <net> <buffer> -repeater_distance <um> -first_distance <um> \
     -snap_to_sites -respect_blockages -only_global_routed_nets

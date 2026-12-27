@@ -1,7 +1,7 @@
 # Placement
 02 的 standard cell 只是粗略擺放，這一步才正式決定每顆 cell 的位置，同時插 buffer、換大小來修 timing。
 
-這時候線還沒有畫，工具是用 cell 的距離去**估計**線的延遲。Clock tree 也還沒有長出來，clock 是 **ideal** 的，所以重點看 setup，hold 留到 04 再修 (原因在 [00_basics.md](00_basics.md) 的 II 和 V)。
+這時候線還沒有畫，工具是用 cell 的距離去**估計**線的延遲。Clock tree 也還沒有長出來，clock 是 **ideal** 的，所以重點看 setup，hold 要等 04 有了真的 clock 延遲再修。
 
 ## I. 擺放在做什麼
 擺放要同時顧三件事，而且常常互相衝突 :
@@ -42,6 +42,14 @@ Library 通常預設不讓工具使用這兩種 cell，所以要先打開，再�
 set_clock_uncertainty -setup <value> [get_clocks <clock>]
 report_clocks -skew
 ```
+Uncertainty 是留給還不知道的東西，越前面不知道的越多，就要留越多 :
+
+| 階段 | 要涵蓋什麼 |
+| :--- | :--- |
+| 合成 | Jitter、skew、還沒算到的線延遲 |
+| Placement | Jitter、skew、之後的 crosstalk |
+| CTS 之後 | Jitter 和一點餘裕，skew 已經是真的算出來的 |
+
 繞完線會因為 crosstalk 變差，現在還看不到。所以這裡故意把 uncertainty 調大一點，讓工具先多修一些，之後才有空間。CTS 之後要記得改回來。
 
 > [!NOTE]
@@ -95,6 +103,8 @@ report_timing
 | `report_qor` setup | WNS, TNS | 接近 0 |
 | `report_qor` hold | 先不用管 | 只有小小的違反，04 會處理 |
 | Net DRC | Max transition, max capacitance | 只剩零星幾條 |
+
+Max transition 和 max capacitance 是 library 對每顆 cell 的限制。超過的話，查表得到的延遲就不可信，**timing 的數字也不能相信**。
 
 > **以 TPU 為例**
 >

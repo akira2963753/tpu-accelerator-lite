@@ -155,6 +155,8 @@ create_tap_cells -distance <distance> -lib_cell <tap cell> -pattern stagger -ski
 
 VDD 和 VSS 要交錯排列。線越多、越寬，IR drop 越小，但是會佔掉訊號可以走的 track，**兩邊要取捨**。
 
+線太細還有另一個問題，叫 **EM** (Electromigration) : 電流密度太大，時間久了會把金屬原子推走，線就斷掉。所以電流大的地方，壓降過了也不能畫太細。
+
 ### 1. 接電源腳
 ```tcl
 connect_pg_net
@@ -251,7 +253,16 @@ report_congestion -rerun_global_router
 ```tcl
 analyze_power_plan -nets {VDD VSS} -analyze_power -voltage <voltage>
 ```
-用粗略擺好的 cell 估計電流，看電源網路夠不夠。目標怎麼抓在 [00_basics.md](00_basics.md) 的 VIII。**現在發現不夠，加幾條線就好**，等到繞完線才發現，就沒有地方可以加了。
+用粗略擺好的 cell 估計電流，看電源網路夠不夠。**現在發現不夠，加幾條線就好**，等到繞完線才發現，就沒有地方可以加了。
+
+IR drop 分兩種，這裡看的是 static :
+
+| | 怎麼算 | 常見的目標 |
+| :--- | :--- | :---: |
+| Static | 用平均電流，看電源網路本身夠不夠 | 電壓的 5% 以內 |
+| Dynamic | 看很多 cell 同時切換的瞬間 | 電壓的 10% 以內 |
+
+實際的目標以製程和專案的要求為準，可以參考 [PD Blog 的 Power Analysis](https://vlsi-praveen.github.io/pd-blog/09_Power_Analysis.html)。
 
 不夠的時候，看壓降最大的地方在哪裡 :
 - **離 pad 最遠的中間** : 加上層的 mesh、加 power pad，或用 bump 供電。

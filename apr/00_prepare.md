@@ -1,7 +1,11 @@
 # 進入 APR 前的準備
 APR (Automatic Place and Route) 把合成出來的 netlist 變成可以製造的版圖。工具要知道三件事 : **有哪些 cell、怎麼接、要跑多快**。這一篇就是把這三種資料準備好。
 
-名詞不熟的話，先看 [00_basics.md](00_basics.md) 的 I 到 III。
+使用的工具是 Synopsys IC Compiler II (ICC2)，製程是 16 nm FinFET。內文寫的是**任何專案都適用**的做法，指令裡的 `<...>` 要換成自己的值。實際的數字放在這樣的框裡，更細的紀錄在每一篇最後的附錄 :
+
+> **以 TPU 為例**
+>
+> 我們的例子是一顆 32 × 32 的 weight-stationary TPU，用 TSMC 的教學製程 ADFP 16 nm，目標 1 GHz。裡面有 160 顆 SRAM、約 43 萬個 instance，封裝用 flip chip。
 
 ## 整體流程
 
@@ -14,14 +18,14 @@ APR (Automatic Place and Route) 把合成出來的 netlist 變成可以製造的
 | :--- | :--- | :--- | :--- |
 | Synthesis | RTL 變成邏輯閘 | RTL, `.db`, SDC | Netlist, SDC |
 | Prepare | 轉 library、整理約束 | `.db`, `.lef`, `.tf`, SDC | `.ndm`, 清理過的 SDC |
-| Design Setup | 全部讀進 ICC2 | Netlist, `.ndm`, `.upf`, RC 檔 | 第一個 block |
-| Design Planning | 決定大小、擺 macro、畫電源 | Pad 的順序 | Floorplan |
-| Placement | 擺 standard cell | | 合法的擺放 |
-| CTS | 長 clock tree | | 真的 clock 延遲 |
-| Route | 把線畫出來 | Antenna rule | 沒有違反的繞線 |
-| DFM | 補滿空隙 | Filler cell | 完整的 layout |
-| Dummy Fill | 補金屬密度 | Fill 的規則檔 | 最後的 GDS |
-| Sign-off | 最後檢查 | DRC, LVS 規則檔 | 通過的報告 |
+| [Design Setup](01_design_setup.md) | 全部讀進 ICC2 | Netlist, `.ndm`, `.upf`, RC 檔 | 第一個 block |
+| [Design Planning](02_design_planning.md) | 決定大小、擺 macro、畫電源 | Pad 的順序 | Floorplan |
+| [Placement](03_placement.md) | 擺 standard cell | | 合法的擺放 |
+| [CTS](04_cts.md) | 長 clock tree | | 真的 clock 延遲 |
+| [Route](05_route.md) | 把線畫出來 | Antenna rule | 沒有違反的繞線 |
+| [DFM](06_dfm.md) | 補滿空隙 | Filler cell | 完整的 layout |
+| [Dummy Fill](07_dummy_fill.md) | 補金屬密度 | Fill 的規則檔 | 最後的 GDS |
+| [Sign-off](08_signoff.md) | 最後檢查 | DRC, LVS 規則檔 | 通過的報告 |
 
 流程不是一直往前走的。後面發現問題常常要回到前面，**越晚發現，要重做的就越多**，所以每一步都要檢查完再往下。
 
@@ -172,7 +176,18 @@ Netlist 直接用合成的輸出。SDC 則要整理過，因為有些約束只�
 > Setup uncertainty 在每個階段的值 : 合成 0.20、寫出 SDC 0.10、placement 0.14、CTS 之後 0.10 ns。
 
 ## IV. 準備 MCMM
-Corner 和 scenario 的觀念在 [00_basics.md](00_basics.md) 的 III。這裡要準備的是檔案，通常分成四個 :
+晶片在不同的條件下都要能動，所以工具會同時看好幾種情況，叫做 **MCMM** (Multi-Corner Multi-Mode) :
+- **Corner** : 一組 PVT 加上 RC 條件。慢的通常是 ss、低電壓、高溫、RC worst，快的相反。
+- **Mode** : 晶片的工作模式，例如正常運作、測試模式，每個 mode 有自己的 SDC。
+- **Scenario** : 一個 mode 配一個 corner。最少要有兩個，慢的看 setup、快的看 hold。
+
+> [!NOTE]
+> **真的要下線的晶片，會看更多 corner**
+>
+> - **Setup** : 電壓很低的時候，低溫反而可能比高溫慢，叫做 **temperature inversion**，所以低溫的慢 corner 也要看。
+> - **Hold** : 每個 corner 的 skew 都不一樣，所以慢的 corner 也可能有 hold 違反，RC 也要 worst 和 best 都看。
+
+要準備的檔案通常分成四個 :
 
 | 檔案 | 內容 |
 | :--- | :--- |
@@ -189,6 +204,9 @@ set_process_number 1
 set_voltage <voltage> -object_list <supply net>
 set_timing_derate -early <value> -cell_delay -net_delay
 ```
+最後一行的 **derate** 是用來處理 **OCV** (On-Chip Variation)。Corner 假設整顆晶片都一樣快，但是同一顆晶片的不同位置也會有快有慢，所以要把其中一邊算得悲觀一點 :
+- **慢 corner 看 setup** : 用 `-early` 把 capture clock 的延遲乘上小於 1 的值，讓它早到。
+- **快 corner 看 hold** : 用 `-late` 把 capture clock 的延遲乘上大於 1 的值，讓它晚到。
 
 > **以 TPU 為例**
 >
