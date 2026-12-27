@@ -40,9 +40,29 @@ IC Compiler II 不直接吃 db 檔，而是用 ndm 當作 cell library，因此�
 | `.lef` | Cell 的外框、pin 的位置、不能繞線的區域 |
 | `.tf` | Technology file，定義金屬層和 site |
 
-轉換用的工具是 **Library Manager (`lm_shell`)**，不是在 `icc2_shell` 裡面做。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figs/ndm_flow_dark.svg">
+  <img src="figs/ndm_flow.svg" alt="From library files to an NDM">
+</picture>
 
-### 一個 ndm 的做法
+做好的 ndm 裡面，同一顆 cell 會有好幾種 **view**，每個步驟只拿自己需要的 :
+
+| View | 內容 | 誰會用到 |
+| :--- | :--- | :--- |
+| Timing | 每個 corner 的延遲和功耗 | 算 timing 的時候 |
+| Design | 從 `.lef` 讀進來的完整圖形 | 用來產生 frame |
+| Frame | 簡化過的圖形，只留外框、pin 和不能繞線的地方 | 擺放和繞線 |
+
+轉換用的工具是 **Library Manager (`lm_shell`)**，不是在 `icc2_shell` 裡面做。只要製程檔案沒有換，**這一步只需要做一次**。
+
+### 兩種 Flow
+
+| Flow | 怎麼做 | 什麼時候用 |
+| :--- | :--- | :--- |
+| `normal` | 自己讀檔、檢查、輸出，一次做一個 ndm | 只有一組 cell，例如 SRAM |
+| `exploration` | 全部讀進來，工具自己分組，一次做好幾個 ndm | 檔案多，或是有些 cell 只有 `.lef` |
+
+### Normal Flow
 ```tcl
 create_workspace -flow normal -technology <tech.tf> <workspace>
 
@@ -51,38 +71,269 @@ read_lef <cell.lef>
 
 check_workspace
 commit_workspace -output <name>.ndm
+
+report_lib <name>.ndm
 ```
-建立 workspace、讀檔、檢查、輸出，就這四步。適合 SRAM 這種只有一組 cell 的情況。
-
-### 一次做很多個
-Standard cell 這種檔案多的，可以用 `exploration` flow，讓工具自己分組 :
-```tcl
-create_workspace -flow exploration -technology <tech.tf> <workspace>
-
-read_db { ... }
-read_lef -convert_sites {{<lef 的 site> <tf 的 site>}} { ... }
-
-group_libs
-process_workspaces -check_options "-allow_missing"
-```
-- `-convert_sites` : `.lef` 和 technology file 的 site 名稱不一樣時，要換成同一個，cell 才擺得上 row。
-- `group_libs` : 把同一組 cell 的不同 corner 合成一個 ndm。
-- `-allow_missing` : `.db` 和 `.lef` 的 cell 沒有完全對上時，還是繼續做。
-
-跑完看 log，要有 `Workspace check succeeded!`，而且成功的數量要等於全部的數量。只要製程檔案沒有換，**這一步只需要做一次**。
-
-> [!NOTE]
-> 只有 `.lef` 沒有 `.db` 的 cell (例如 bump，它只是一塊金屬)，會被另外放進名稱有 `physical_only` 的 ndm。建立 library 時不要漏掉。
+1. **建立 workspace** : 一個暫時的工作區，先放好 technology file，後面讀的東西都會放進來。
+2. **讀檔** : 要用到的 corner **全部都要讀**。少讀一個，那個 corner 在 APR 就沒有 timing 可以用。
+3. **`check_workspace`** : 比對 `.db` 和 `.lef` 裡的 cell 和 pin 有沒有對上，同時產生 frame view。
+4. **`commit_workspace`** : 檢查過了才真的寫出 ndm。
+5. **`report_lib`** : 打開來看一次，確認 cell 和 corner 都在。
 
 > **以 TPU 為例**
 >
-> 一共跑三支腳本，得到四個 ndm，都讀 5 個 corner 的 `.db` (ss 和 ff 各有 125°C 和 -40°C，再加上 tt 25°C) :
+> SRAM 用的就是這個 flow，整支 `sram_db2ndm.tcl` 照抄如下 :
+> ```tcl
+> set TECH_FILE "N16ADFP_APR_ICC2_11M.10a.tf"
+>
+> set DB_FILES [list \
+>     "N16ADFP_SRAM_ff0p88v0p88v125c_100a.db" \
+>     "N16ADFP_SRAM_ff0p88v0p88vm40c_100a.db" \
+>     "N16ADFP_SRAM_ss0p72v0p72v125c_100a.db" \
+>     "N16ADFP_SRAM_ss0p72v0p72vm40c_100a.db" \
+>     "N16ADFP_SRAM_tt0p8v0p8v25c_100a.db"]
+>
+> set LEF_FILE "N16ADFP_SRAM_100a.lef"
+>
+> create_workspace -flow normal -technology $TECH_FILE SRAM_WORKSPACE
+>
+> read_db $DB_FILES
+> read_lef $LEF_FILE
+>
+> check_workspace
+>
+> commit_workspace -output "./sram.ndm"
+>
+> report_lib ./sram.ndm
+> ```
+> 檔名都沒有路徑，所以要先把 `.tf`、`.lef` 和 5 個 `.db` 複製到同一個資料夾。
+
+### Exploration Flow
+```tcl
+# 1. 建立 workspace
+create_workspace -scale_factor <n> -flow exploration -technology <tech.tf> <workspace>
+
+# 2. 設定每一層的方向和 site
+set_attribute [get_layers <直的那幾層>] routing_direction vertical
+set_attribute [get_layers <橫的那幾層>] routing_direction horizontal
+set_attribute [get_layers M1] track_offset <offset>
+set_attribute [get_site_defs <site>] is_default true
+set_attribute [get_site_defs <site>] symmetry Y
+
+# 3. 讀檔
+read_db { ... }
+read_lef -convert_sites {{<lef 的 site> <tf 的 site>}} { ... }
+
+# 4. 分組，看一下分得對不對
+report_workspace
+group_libs
+write_workspace -file <script.tcl>
+
+# 5. 每一組都檢查並輸出
+process_workspaces -check_options "-allow_missing"
+remove_workspace
+```
+1. **`-scale_factor`** : 長度的精度，也就是 1 µm 要切成幾格。跟檔案裡用的精度不合，讀檔時會[報錯](https://edaboard.com/threads/help-with-synopsys-ic-compiler-ii-error-input-file-has-different-precision-length.370158)。
+2. **方向和 site** : 跟 [01_design_setup.md](01_design_setup.md) 的 V 是同一組設定，**兩邊要一樣**。
+3. **`-convert_sites`** : `.lef` 和 technology file 的 site 名稱不一樣時，要換成同一個，cell 才擺得上 row。
+4. **`group_libs`** : 把同一組 cell 的不同 corner 分在一起，之後一組就是一個 ndm。只有 `.lef` 的 cell 會自己一組。`write_workspace` 會把每一組的做法寫成腳本，之後想單獨重做某一個，可以拿來改。
+5. **`process_workspaces`** : 對每一組做 check 和 commit，等於 normal flow 的最後兩步。`-allow_missing` 是 `.db` 和 `.lef` 沒有完全對上時，還是繼續做。
+
+> [!NOTE]
+> 只有 `.lef` 沒有 `.db` 的 cell (例如 bump，它只是一塊金屬)，會被放進名稱有 `physical_only` 的 ndm。建立 library 時不要漏掉。
+
+> **以 TPU 為例**
+>
+> Standard cell 和 IO 用的是這個 flow，整支 `create_ndm_stdcell.tcl` 照抄如下。前面有 `#` 的都沒有執行，跟這個設計無關 :
+> ```tcl
+> if !{[file exists "export_creation"]} {file mkdir "export_creation"}
+> if !{[file exists "icc2_cell_lib"]} {file mkdir "icc2_cell_lib"}
+>
+> set_app_options -as_user_default -name lib.workspace.group_libs_naming_strategies -value "common_prefix common_suffix common_prefix_and_common_suffix first_logical_lib_name"
+>
+> create_workspace -scale_factor 10000 -flow exploration -technology N16ADFP_APR_ICC2_11M.10a_addPW.tf ADFP_stdCell
+>
+> ### BEGIN_COMMAND from tech_only.tcl
+> set_attribute [get_layers {M1 M3 M5 M7 M9 M11} -quiet] routing_direction vertical
+> set_attribute [get_layers M1 -quiet] track_offset 0.045
+> set_attribute [get_layers {M3 M5 M7 M9 M11} -quiet] track_offset 0
+> set_attribute [get_layers {M2 M4 M6 M8 M10 AP} -quiet] routing_direction horizontal
+> set_attribute [get_layers {M2 M4 M6 M8 M10 AP} -quiet] track_offset 0
+> set_attribute [get_site_defs] is_default false
+> set_attribute [get_site_defs unit] is_default true
+> set_attribute [get_site_defs unit] symmetry Y
+> ### END_COMMAND from tech_only.tcl
+>
+> ### BEGIN_COMMAND from read_logic.tcl
+> set_app_options -as_user_default -name lib.logic_model.require_same_opt_attrs -value false
+> set_app_options -as_user_default -name lib.logic_model.use_db_rail_names -value true
+> set_app_options -as_user_default -name lib.logic_model.auto_remove_timing_only_designs -value true
+>
+> read_db {
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/CCS/N16ADFP_StdCellff0p88v125c_ccs.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/CCS/N16ADFP_StdCellff0p88vm40c_ccs.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/CCS/N16ADFP_StdCellss0p72v125c_ccs.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/CCS/N16ADFP_StdCellss0p72vm40c_ccs.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/CCS/N16ADFP_StdCelltt0p8v25c_ccs.db
+> }
+>
+> #read_lib {
+> #}
+>
+>
+> read_lef -convert_sites {{core unit}} -cell_boundary by_cell_size {
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdcell/N16ADFP_StdCell/LEF/lef/N16ADFP_StdCell.lef
+> }
+>
+> #== FOR FLIP CHIP ===
+> #set DBYTE_pins "BP_DAT8 BP_DAT7 BP_DAT6 BP_DAT5 BP_DAT4 VDD VDDQ VSS"
+> #foreach pin $DBYTE_pins {
+> #        set_attribute [get_lib_pins */dwc_ddrphydbyte_top_ns/$pin] is_pad true
+> #            set_attribute [get_lib_pins */dwc_ddrphydbyte_top_ew/$pin] is_pad true
+> #}
+> #============
+>
+> #set_app_options -as_user_default  -name lib.physical_model.block_all -value false
+> #set_app_options -as_user_default  -name lib.physical_model.convert_metal_blockage_to_zero_spacing -value {{M3 0 all} {M4 0 all} {M5 0 all} {M6 0 all} {M7 0 all} {M8 0 all}}
+>
+>
+>
+> set_app_options -as_user_default -name file.gds.port_type_map -value {{power VDD} {ground VSS}}
+> set_app_options -as_user_default -name file.gds.text_layer_map -value {}
+>
+> report_workspace
+> group_libs
+> #set_attribute -objects [get_lib_pins */ANTENNA*/A] -name is_diode -value true
+>
+> report_app_options > ./export_creation/ADFP_exploration_report_app_options.rep
+> write_workspace -file ./export_creation/ADFP_exploration_write_workspace.tcl
+> process_workspaces -check_options "-allow_missing"
+> remove_workspace
+> sh mv *.ndm icc2_cell_lib
+> exit
+> ```
+> `create_ndm_stdio.tcl` 只有三個地方不一樣 :
+>
+> | 位置 | StdCell | StdIO |
+> | :--- | :--- | :--- |
+> | Workspace 名稱 | `ADFP_stdCell` | `ADFP_stdIO` |
+> | `read_db` | StdCell 的 5 個 `.db` (CCS) | StdIO 的 5 個 `.db` (NLDM) |
+> | `read_lef` | StdCell 的 `.lef` | StdIO **和 BondPad** 的 `.lef` |
+>
+> <details>
+> <summary>展開 create_ndm_stdio.tcl</summary>
+>
+> ```tcl
+> if !{[file exists "export_creation"]} {file mkdir "export_creation"}
+> if !{[file exists "icc2_cell_lib"]} {file mkdir "icc2_cell_lib"}
+>
+> set_app_options -as_user_default -name lib.workspace.group_libs_naming_strategies -value "common_prefix common_suffix common_prefix_and_common_suffix first_logical_lib_name"
+>
+> create_workspace -scale_factor 10000 -flow exploration -technology N16ADFP_APR_ICC2_11M.10a_addPW.tf ADFP_stdIO
+>
+> ### BEGIN_COMMAND from tech_only.tcl
+> set_attribute [get_layers {M1 M3 M5 M7 M9 M11} -quiet] routing_direction vertical
+> set_attribute [get_layers M1 -quiet] track_offset 0.045
+> set_attribute [get_layers {M3 M5 M7 M9 M11} -quiet] track_offset 0
+> set_attribute [get_layers {M2 M4 M6 M8 M10 AP} -quiet] routing_direction horizontal
+> set_attribute [get_layers {M2 M4 M6 M8 M10 AP} -quiet] track_offset 0
+> set_attribute [get_site_defs] is_default false
+> set_attribute [get_site_defs unit] is_default true
+> set_attribute [get_site_defs unit] symmetry Y
+> ### END_COMMAND from tech_only.tcl
+>
+> ### BEGIN_COMMAND from read_logic.tcl
+> set_app_options -as_user_default -name lib.logic_model.require_same_opt_attrs -value false
+> set_app_options -as_user_default -name lib.logic_model.use_db_rail_names -value true
+> set_app_options -as_user_default -name lib.logic_model.auto_remove_timing_only_designs -value true
+>
+> read_db {
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/NLDM/N16ADFP_StdIOff0p88v1p98v125c.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/NLDM/N16ADFP_StdIOff0p88v1p98vm40c.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/NLDM/N16ADFP_StdIOss0p72v1p62v125c.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/NLDM/N16ADFP_StdIOss0p72v1p62vm40c.db
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/NLDM/N16ADFP_StdIOtt0p8v1p8v25c.db
+> }
+>
+> #read_lib {
+> #}
+>
+>
+> read_lef -convert_sites {{core unit}} -cell_boundary by_cell_size {
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/stdio/N16ADFP_StdIO/LEF/N16ADFP_StdIO.lef
+> /usr/cad/ADFP/Executable_Package/Collaterals/IP/bondpad/N16ADFP_BondPad/LEF/N16ADFP_BondPad.lef
+> }
+>
+> #== FOR FLIP CHIP ===
+> #set DBYTE_pins "BP_DAT8 BP_DAT7 BP_DAT6 BP_DAT5 BP_DAT4 VDD VDDQ VSS"
+> #foreach pin $DBYTE_pins {
+> #        set_attribute [get_lib_pins */dwc_ddrphydbyte_top_ns/$pin] is_pad true
+> #            set_attribute [get_lib_pins */dwc_ddrphydbyte_top_ew/$pin] is_pad true
+> #}
+> #============
+>
+> #set_app_options -as_user_default  -name lib.physical_model.block_all -value false
+> #set_app_options -as_user_default  -name lib.physical_model.convert_metal_blockage_to_zero_spacing -value {{M3 0 all} {M4 0 all} {M5 0 all} {M6 0 all} {M7 0 all} {M8 0 all}}
+>
+>
+>
+> set_app_options -as_user_default -name file.gds.port_type_map -value {{power VDD} {ground VSS}}
+> set_app_options -as_user_default -name file.gds.text_layer_map -value {}
+>
+> report_workspace
+> group_libs
+> #set_attribute -objects [get_lib_pins */ANTENNA*/A] -name is_diode -value true
+>
+> report_app_options > ./export_creation/ADFP_exploration_report_app_options.rep
+> write_workspace -file ./export_creation/ADFP_exploration_write_workspace.tcl
+> process_workspaces -check_options "-allow_missing"
+> remove_workspace
+> sh mv *.ndm icc2_cell_lib
+> exit
+> ```
+>
+> </details>
+>
+> 腳本裡還有一些額外的設定。除了 `-scale_factor`，其他是**照名稱判斷的**，我沒有找到公開的說明，要確認可以在 `lm_shell` 裡用 `man` 查 :
+>
+> | 設定 | 應該是做什麼 |
+> | :--- | :--- |
+> | `-scale_factor 10000` | 1 µm 切成 10000 格，最小單位 0.0001 µm |
+> | `-cell_boundary by_cell_size` | Cell 的外框直接用 `.lef` 裡寫的大小 |
+> | `group_libs_naming_strategies` | 分組之後 ndm 要怎麼取名，例如用檔名共同的開頭 |
+> | `require_same_opt_attrs false` | 不要求每個 corner 的最佳化屬性都一樣 |
+> | `use_db_rail_names true` | 電源的名稱用 `.db` 裡面寫的 |
+> | `auto_remove_timing_only_designs true` | 只有 timing、沒有 `.lef` 的 cell 自動拿掉 |
+> | `file.gds.*` | 讀 GDS 才會用到，這裡讀的是 `.lef` |
+
+### 檢查結果
+在 `lm_shell` 裡 `source` 腳本，跑完看 log :
+
+| 看什麼 | 正常的結果 |
+| :--- | :--- |
+| `Error` | 沒有 |
+| `Workspace check succeeded!` | 每一個 ndm 都有一次 |
+| `workspaces processed successfully` | 成功的數量等於全部的數量，例如 `2/2` |
+| 產生的 `.ndm` | 數量和名稱都對，包括 `physical_only` 那個 |
+
+> **以 TPU 為例**
+>
+> 三支腳本得到四個 ndm，都讀 5 個 corner 的 `.db` (ss 和 ff 各有 125°C 和 -40°C，再加上 tt 25°C) :
 >
 > | 資料夾 | 腳本 | 產生的 ndm |
 > | :--- | :--- | :--- |
 > | `db2ndm` | `create_ndm_stdcell.tcl` | `N16ADFP_StdCell.ndm` |
 > | `db2ndm` | `create_ndm_stdio.tcl` | `N16ADFP_StdIO.ndm`, `ADFP_stdIO_physical_only.ndm` |
 > | `sram2ndm` | `sram_db2ndm.tcl` | `sram.ndm` |
+>
+> 執行的順序，`exit` 已經寫在前兩支腳本的最後一行 :
+> ```bash
+> cd ~/Desktop/tpu/db2ndm
+> lm_shell                          # 裡面打 source create_ndm_stdcell.tcl
+> lm_shell                          # 裡面打 source create_ndm_stdio.tcl
+> cd ../sram2ndm
+> lm_shell                          # 裡面打 source sram_db2ndm.tcl，最後自己 exit
+> ```
 
 ## II. IO Pad
 合成出來的 design 只有 core。Core 的電壓低、驅動力小，不能直接接到晶片外面，所以每個訊號都要經過一顆 IO pad，負責三件事 :
@@ -326,9 +577,10 @@ ioring.left
 ### 轉 NDM 的細節
 - StdCell 和 StdIO 的 `.lef` 裡 site 叫 `core`，technology file 裡叫 `unit`，所以是 `-convert_sites {{core unit}}`。
 - 用的 `.tf` 是 `db2ndm` 裡的 `_addPW` 版本，跟 01 `create_lib` 用的不是同一個檔案。
-- `sram_db2ndm.tcl` 用相對路徑，要先把 `.tf`、`.lef` 和 5 個 `.db` 複製到 `sram2ndm` 裡面。
-- 腳本最後一行是 `exit`，stdio 要重新開一次 `lm_shell`。
 - `lm_output.txt` 每次執行都會重寫，stdcell 跑完要先看過，再跑 stdio。
+- 腳本最後用 `sh mv *.ndm icc2_cell_lib` 把結果搬進去。要重跑的話，先把裡面同名的舊 ndm 移走，不然 `mv` 會失敗，留下來的還是舊的。
+- 可以忽略的訊息 : `LMUI-009` (physical only 的那一組不支援 `-allow_missing`)、`EMS-040` (蓋掉上一次的檢查紀錄)。
+- 四個 ndm 做好之後，用 `cp -r` 複製到 APR 資料夾的 `NDM/`。
 
 ### Server 檔案路徑
 所有製程相關的檔案都在這個資料夾底下，以下的表格用 `$COL` 代替 :
