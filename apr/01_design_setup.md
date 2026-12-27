@@ -12,9 +12,10 @@ create_lib CHIP -ref_libs
 
 當我們建立完 library 之後，每當我們讀入一個新的 Verilog 檔案，或是我們想要做存檔的時候，就會多新增一個 block 出來，讓我們能夠做版本控制。
 
->[!grid]
-![[Pasted image 20260908223627.png|673]]
-![[Pasted image 20260908213053.png|638]]
+<p>
+  <img src="figs/icc2_block_operations.png" alt="ICC2 block operations" width="49%">
+  <img src="figs/icc2_library_commands.png" alt="ICC2 design library commands" width="49%">
+</p>
 
 以上是所有跟 library 相關的 commands，比較常用的是 `report_ref_libs` 可以用來查看我們設定的 ndm 是否都有匯入進來，如果我們有漏一些 ndm 沒有設定，也可以透過 `set_ref_libs` 來設定。
 
@@ -26,7 +27,8 @@ create_lib CHIP -ref_libs
 - DRC Rule : 基礎的 DRC (Design Rule Check) 設定，如 minimum area、minimum enclosure
 - Antenna rule : 定義金屬層在製程中會造成 antenna effect 的條件與限制
 - Electromigration (EM) Rule : 限制電流密度、用於 IR drop / reliability 檢查
-![[Pasted image 20260908215509.png|1000]]
+
+<img src="figs/tech_file_m1_layer.png" alt="M1 layer definition in the technology file" width="1000">
 
 ---
 ## II. 讀入 Verilog 檔
