@@ -46,3 +46,12 @@ spec/build/
 .$*.bkp
 *~
 .DS_Store
+
+# ---- foundry-dependent flow, kept private ---------------------------------
+/apr/
+/src/02_SYN/
+/src/03_GATE/
+/src/04_APR/
+/src/05_POST/
+/figure/layout.png
+/figure/layout_dark.png

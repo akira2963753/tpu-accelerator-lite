@@ -2,7 +2,7 @@
 
 TPU-Lite is a 32 × 32 weight-stationary systolic array accelerator [1], [5] that computes with reduced-precision operands. Each 8-bit weight is stored as a 5-bit code, so every processing element needs only a 5 × 5 multiplier.
 
-This repository covers the whole flow: RTL, a Python compiler and bit-true model, verification, synthesis, and place and route in a 16 nm FinFET process, up to a final layout with clean timing and DRC at 1 GHz.
+This repository contains the RTL, a Python compiler and bit-true model, and the verification environment. The design has also been taken through synthesis and place and route in a 16 nm FinFET process. Those scripts and results are not included because they depend on foundry data.
 
 <div align="center">
 
@@ -14,8 +14,7 @@ This repository covers the whole flow: RTL, a Python compiler and bit-true model
 | On-chip memory | 160 KB weight memory, 256 KB unified buffer |
 | Peak throughput | 1,024 MAC/cycle, 1.024 TMAC/s at 1 GHz |
 | Technology | TSMC ADFP 16 nm FinFET |
-| Clock | 1 GHz, slow corner 0.72 V, 125 °C |
-| Die | 1.82 mm × 1.82 mm, flip chip |
+| Target clock | 1 GHz |
 
 </div>
 
@@ -162,38 +161,6 @@ The MLP was also evaluated with the full bit-true hardware model, which adds 4-b
 
 Setup and hold at 1 GHz are covered by static timing analysis, not by simulation. The test cases are listed in [VERIFICATION.md](docs/VERIFICATION.md).
 
-### Physical Implementation
-
-The final layout in IC Compiler II, with routing and metal fill hidden:
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figure/layout_dark.png">
-  <img src="figure/layout.png" alt="Final chip layout with the unified buffer, weight memory, standard cells, I/O pads, and bumps marked" width="800">
-</picture>
-</div>
-
-Timing is measured in IC Compiler II with dummy metal fill included. DRC and LVS are run in IC Validator.
-
-<div align="center">
-
-| Item | Result |
-|:---:|---|
-| Die / core | 1819.3 × 1819.0 µm / 1351.5 × 1351.3 µm |
-| SRAM macros | 160 (64 weight memory, 96 unified buffer) |
-| I/O | 26 signal pads, 121 bumps at 150 µm pitch |
-| Synthesized cell area | 995,883 µm², including SRAM |
-| Setup, 0.72 V, 125 °C | +2.8 ps worst slack, no violations |
-| Hold, 0.88 V, 125 °C | +0.6 ps worst slack, no violations |
-| DRC / antenna | Clean, no waivers |
-| LVS | All devices, nets, and ports match, with the pin exceptions below |
-| Power | 303 mW, estimated without simulated switching activity |
-| IR drop | VDD 5.5 mV, VSS 7.4 mV |
-
-</div>
-
-LVS treats standard cells, SRAMs, and pads as black boxes. The direct run reports `FAIL` because the well pins `VPP` / `VBB` and one unused pad pin (`PUDELAY`) are not recognized in the layout. With these pins excluded, it passes, so well connections are not verified by LVS.
-
 ## Getting Started
 
 ### Requirements
@@ -205,12 +172,10 @@ LVS treats standard cells, SRAMs, and pads as black boxes. The direct run report
 | Compiler and bit-true model | Python 3, NumPy |
 | Training and model export | PyTorch, torchvision |
 | Simulation | Synopsys VCS |
-| Synthesis | Synopsys Design Compiler |
-| Place and route | Synopsys IC Compiler II, IC Validator |
 
 </div>
 
-Simulation of the full design, synthesis, and layout also need the TSMC ADFP 16 nm libraries, which are not included in this repository.
+RTL simulation also needs the SRAM and I/O models of the TSMC ADFP 16 nm libraries, which are not included in this repository. Set their paths in `src/01_RTL/file.f`.
 
 ### Python Checks
 
@@ -226,15 +191,12 @@ python3 compiler/tpu_compiler.py replay pattern  # check the committed MNIST MLP
 
 `core.autocrlf=false` keeps the original line endings on Windows. Without it, the checksums of the pattern files do not match.
 
-### Simulation and Synthesis
+### RTL Simulation
 
-Each script must run from its own directory. Every line below starts from the repository root.
+Run the script from its own directory:
 
 ```sh
-cd src/01_RTL  && ./01_run                             # RTL simulation
-cd src/02_SYN  && make -f ../00_TESTBED/makefile syn   # synthesis
-cd src/03_GATE && ./03_run                             # gate-level simulation
-cd src/05_POST && ./05_run                             # post-layout simulation
+cd src/01_RTL && ./01_run
 ```
 
 The committed test pattern is the MNIST MLP with a batch of 32 images. To generate and run the 28-case regression instead, use the command below. It replaces the files in `src/00_TESTBED/pattern`.
@@ -243,26 +205,15 @@ The committed test pattern is the MNIST MLP with a batch of 32 images. To genera
 cd src/01_RTL && make -f ../00_TESTBED/makefile rtl_regress
 ```
 
-Library paths in `src/02_SYN/syn16.tcl`, the `file.f` lists, and `src/04_APR` must be changed to match your environment.
-
-### Place and Route
-
-The ICC2 and IC Validator scripts are in `src/04_APR/script`. Timing and DRC fixes after routing are specific to each run, so this part is not fully automatic. The notes in [`apr/`](apr/00_prepare.md) explain every step.
-
 ## Repository Structure
 
 ```text
 tpu-accelerator-lite/
 ├── src/
 │   ├── 00_TESTBED/   # Testbench, compiler, bit-true model, test patterns
-│   ├── 01_RTL/       # RTL
-│   ├── 02_SYN/       # Synthesis script
-│   ├── 03_GATE/      # Gate-level simulation
-│   ├── 04_APR/       # Place and route scripts, constraints, progress log
-│   └── 05_POST/      # Post-layout simulation
+│   └── 01_RTL/       # RTL
 ├── model/            # PyTorch training and INT8 evaluation
 ├── docs/             # Command protocol, compiler, and verification documents
-├── apr/              # Place and route tutorial notes
 └── figure/           # Figures and draw.io sources
 ```
 
@@ -276,7 +227,6 @@ tpu-accelerator-lite/
 | [MODEL_COMPILER.md](docs/MODEL_COMPILER.md) | Model export, compilation, accuracy evaluation |
 | [MODEL_COMPILER_SPEC.md](docs/MODEL_COMPILER_SPEC.md) | Compiler specification |
 | [VERIFICATION.md](docs/VERIFICATION.md) | Test cases and simulation flow |
-| [Place and route notes](apr/00_prepare.md) | Nine-part ICC2 tutorial from data preparation to sign-off, in Traditional Chinese |
 
 </div>
 
