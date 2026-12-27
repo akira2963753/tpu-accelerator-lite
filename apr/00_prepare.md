@@ -2,7 +2,10 @@
 ## 整體流程
 整個 APR 從合成的 netlist 和 SDC 開始，在 ICC2 做完 01 ~ 06，再補 dummy metal、重看時序，最後才是 sign-off。
 
-![APR Flow](figs/apr_flow.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figs/apr_flow_dark.svg">
+  <img src="figs/apr_flow.svg" alt="APR Flow">
+</picture>
 
 > [!NOTE]
 > **為什麼補完 dummy 還要再看一次時序？**

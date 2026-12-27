@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1534" width="900" height="1534" role="img" aria-label="APR flow from synthesis to sign-off">
+<style>
+text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#e6edf3}
+.t{font-size:24px;font-weight:700} .c{font-size:15px;font-weight:600;fill:#a3adb8} .p{font-size:16px;font-weight:700}
+.h{font-size:19px;font-weight:700} .h2{font-size:17px;font-weight:700} .s{font-size:15px;fill:#a3adb8} .s2{font-size:14px;fill:#a3adb8}
+.m{font-size:15.5px} .n{font-size:15px;font-weight:700;fill:#fff} .rl{font-size:14px;font-weight:700;fill:#ff8a7d}
+.a{fill:none;stroke:#8b96a2;stroke-width:1.6} .r{fill:none;stroke:#ff8a7d;stroke-width:1.9;stroke-dasharray:6 4}
+</style>
+<defs>
+<marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z" fill="#8b96a2"/></marker>
+<marker id="hr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z" fill="#ff8a7d"/></marker>
+</defs>
+<text x="450.0" y="40" class="t" text-anchor="middle">APR Flow: from Synthesis to Sign-off</text>
+<text x="40" y="74" class="c" text-anchor="start">Inputs</text>
+<text x="450.0" y="74" class="c" text-anchor="middle">Step</text>
+<text x="672" y="74" class="c" text-anchor="start">Outputs</text>
+<rect x="20" y="90" width="860" height="234" rx="14" fill="#8b949e" stroke="none" stroke-width="1.5" fill-opacity="0.13"/>
+<text x="40" y="117" class="p" text-anchor="start" style="fill:#9aa5b1">Preparation</text>
+<rect x="276" y="130" width="348" height="72" rx="10" fill="#0d1117" stroke="#9aa5b1" stroke-width="1.5" />
+<circle cx="314" cy="166.0" r="21" fill="#5c6773"/>
+<text x="314" y="172.0" class="n" text-anchor="middle">SYN</text>
+<text x="350" y="161" class="h" text-anchor="start">Synthesis</text>
+<text x="350" y="184" class="s" text-anchor="start">Design Compiler, 02_SYN</text>
+<text x="40" y="160.0" class="m" text-anchor="start">RTL</text>
+<text x="40" y="182.0" class="m" text-anchor="start">StdCell / IO / SRAM .db</text>
+<path d="M242 166.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="160.0" class="m" text-anchor="start">CHIP_syn.v</text>
+<text x="672" y="182.0" class="m" text-anchor="start">CHIP_syn.sdc</text>
+<path d="M624 166.0H660" class="a" marker-end="url(#h)"/>
+<rect x="276" y="232" width="348" height="72" rx="10" fill="#0d1117" stroke="#9aa5b1" stroke-width="1.5" />
+<circle cx="314" cy="268.0" r="21" fill="#5c6773"/>
+<text x="314" y="274.0" class="n" text-anchor="middle">00</text>
+<text x="350" y="263" class="h" text-anchor="start">Prepare</text>
+<text x="350" y="286" class="s" text-anchor="start">Update netlist, clean up SDC</text>
+<text x="40" y="262.0" class="m" text-anchor="start">CHIP_syn.v</text>
+<text x="40" y="284.0" class="m" text-anchor="start">CHIP_syn.sdc</text>
+<path d="M242 268.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="262.0" class="m" text-anchor="start">CHIP.v</text>
+<text x="672" y="284.0" class="m" text-anchor="start">mcmm/CHIP.sdc</text>
+<path d="M624 268.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 202V228" class="a" marker-end="url(#h)"/>
+<rect x="20" y="340" width="860" height="642" rx="14" fill="#388bfd" stroke="none" stroke-width="1.5" fill-opacity="0.13"/>
+<text x="40" y="367" class="p" text-anchor="start" style="fill:#6cb0f5">ICC2</text>
+<rect x="276" y="380" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="416.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="422.0" class="n" text-anchor="middle">01</text>
+<text x="350" y="411" class="h" text-anchor="start">Design Setup</text>
+<text x="350" y="434" class="s" text-anchor="start">Library, netlist, MCMM corners</text>
+<text x="40" y="410.0" class="m" text-anchor="start">.tf, NDM, .nxtgrd</text>
+<text x="40" y="432.0" class="m" text-anchor="start">CHIP.v, .upf, mcmm/</text>
+<path d="M242 416.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="421.0" class="m" text-anchor="start">design_setup</text>
+<path d="M624 416.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 304V376" class="a" marker-end="url(#h)"/>
+<rect x="276" y="482" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="518.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="524.0" class="n" text-anchor="middle">02</text>
+<text x="350" y="513" class="h" text-anchor="start">Design Planning</text>
+<text x="350" y="536" class="s" text-anchor="start">Floorplan, bumps, SRAM, PG</text>
+<text x="40" y="512.0" class="m" text-anchor="start">CHIP.io</text>
+<text x="40" y="534.0" class="m" text-anchor="start">macro_place.txt</text>
+<path d="M242 518.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="512.0" class="m" text-anchor="start">before_pns</text>
+<text x="672" y="534.0" class="m" text-anchor="start">design_planning</text>
+<path d="M624 518.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 452V478" class="a" marker-end="url(#h)"/>
+<rect x="276" y="584" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="620.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="626.0" class="n" text-anchor="middle">03</text>
+<text x="350" y="615" class="h" text-anchor="start">Placement</text>
+<text x="350" y="638" class="s" text-anchor="start">Tie cells, place_opt</text>
+<text x="40" y="625.0" class="m" text-anchor="start">add_tie.tcl</text>
+<path d="M242 620.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="614.0" class="m" text-anchor="start">place_opt</text>
+<text x="672" y="636.0" class="m" text-anchor="start">placement</text>
+<path d="M624 620.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 554V580" class="a" marker-end="url(#h)"/>
+<rect x="276" y="686" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="722.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="728.0" class="n" text-anchor="middle">04</text>
+<text x="350" y="717" class="h" text-anchor="start">CTS</text>
+<text x="350" y="740" class="s" text-anchor="start">Clock tree, M2 rail, PG bumps</text>
+<text x="40" y="716.0" class="m" text-anchor="start">cts_setup.tcl</text>
+<text x="40" y="738.0" class="m" text-anchor="start">pg_bump.tcl</text>
+<path d="M242 722.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="716.0" class="m" text-anchor="start">cts</text>
+<text x="672" y="738.0" class="m" text-anchor="start">cts_pg</text>
+<path d="M624 722.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 656V682" class="a" marker-end="url(#h)"/>
+<rect x="276" y="788" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="824.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="830.0" class="n" text-anchor="middle">05</text>
+<text x="350" y="819" class="h" text-anchor="start">Route</text>
+<text x="350" y="842" class="s" text-anchor="start">Route, route_opt, manual ECO</text>
+<text x="40" y="818.0" class="m" text-anchor="start">Antenna rule .tcl</text>
+<text x="40" y="840.0" class="m" text-anchor="start">bump_signal.tcl</text>
+<path d="M242 824.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="818.0" class="m" text-anchor="start">rt_auto, ropt1–8</text>
+<text x="672" y="840.0" class="m" text-anchor="start">route</text>
+<path d="M624 824.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 758V784" class="a" marker-end="url(#h)"/>
+<rect x="276" y="890" width="348" height="72" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.5" />
+<circle cx="314" cy="926.0" r="21" fill="#2a6fb3"/>
+<text x="314" y="932.0" class="n" text-anchor="middle">06</text>
+<text x="350" y="921" class="h" text-anchor="start">DFM</text>
+<text x="350" y="944" class="s" text-anchor="start">Fillers, final checks, IR drop</text>
+<text x="40" y="931.0" class="m" text-anchor="start">create_fillers.tcl</text>
+<path d="M242 926.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="931.0" class="m" text-anchor="start">dfm</text>
+<path d="M624 926.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 860V886" class="a" marker-end="url(#h)"/>
+<rect x="20" y="998" width="860" height="336" rx="14" fill="#d29922" stroke="none" stroke-width="1.5" fill-opacity="0.13"/>
+<text x="40" y="1025" class="p" text-anchor="start" style="fill:#e0ac3f">Dummy Fill &amp; Timing Closure</text>
+<rect x="276" y="1038" width="348" height="72" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.5" />
+<circle cx="314" cy="1074.0" r="21" fill="#98690f"/>
+<text x="314" y="1080.0" class="n" text-anchor="middle">07</text>
+<text x="350" y="1069" class="h" text-anchor="start">Stream Out &amp; Dummy Fill</text>
+<text x="350" y="1092" class="s" text-anchor="start">write_gds, ICV fill, merge</text>
+<text x="40" y="1068.0" class="m" text-anchor="start">Layer map, IP GDS</text>
+<text x="40" y="1090.0" class="m" text-anchor="start">ICV dummy runsets</text>
+<path d="M242 1074.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="1068.0" class="m" text-anchor="start">CHIP.gds</text>
+<text x="672" y="1090.0" class="m" text-anchor="start">CHIP_F1.gds</text>
+<path d="M624 1074.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 962V1034" class="a" marker-end="url(#h)"/>
+<rect x="276" y="1140" width="348" height="72" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.5" />
+<circle cx="314" cy="1176.0" r="21" fill="#98690f"/>
+<text x="314" y="1182.0" class="n" text-anchor="middle">STA</text>
+<text x="350" y="1171" class="h" text-anchor="start">Timing with Fill</text>
+<text x="350" y="1194" class="s" text-anchor="start">Setup and hold must be clean</text>
+<text x="40" y="1181.0" class="m" text-anchor="start">icv/b1/BEOL.gds</text>
+<path d="M242 1176.0H272" class="a" marker-end="url(#h)"/>
+<path d="M450.0 1110V1136" class="a" marker-end="url(#h)"/>
+<rect x="276" y="1242" width="348" height="72" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.5" />
+<circle cx="314" cy="1278.0" r="21" fill="#98690f"/>
+<text x="314" y="1284.0" class="n" text-anchor="middle">08</text>
+<text x="350" y="1273" class="h" text-anchor="start">Write Outputs</text>
+<text x="350" y="1296" class="s" text-anchor="start">Netlists and SDF with fill</text>
+<text x="40" y="1283.0" class="m" text-anchor="start">Clean block with fill</text>
+<path d="M242 1278.0H272" class="a" marker-end="url(#h)"/>
+<text x="672" y="1272.0" class="m" text-anchor="start">CHIP_pr.v, .sdf</text>
+<text x="672" y="1294.0" class="m" text-anchor="start">CHIP_pr_lvs.v</text>
+<path d="M624 1278.0H660" class="a" marker-end="url(#h)"/>
+<path d="M450.0 1212V1238" class="a" marker-end="url(#h)"/>
+<rect x="672" y="1146" width="176" height="60" rx="10" fill="#0d1117" stroke="#ff8a7d" stroke-width="1.5" />
+<text x="760.0" y="1172" class="h2" text-anchor="middle" style="fill:#ff8a7d">Manual ECO</text>
+<text x="760.0" y="1193" class="s2" text-anchor="middle">Resize, buffer, reroute</text>
+<path d="M624 1176.0H668" class="r" marker-end="url(#hr)"/>
+<path d="M848 1176.0H858Q866 1176.0 866 1168.0V883.0Q866 875.0 858 875.0H455.0" class="r" marker-end="url(#hr)"/>
+<text x="645.0" y="1167.0" class="rl" text-anchor="middle">Fail</text>
+<rect x="20" y="1356" width="860" height="156" rx="14" fill="#3fb950" stroke="none" stroke-width="1.5" fill-opacity="0.13"/>
+<text x="40" y="1383" class="p" text-anchor="start" style="fill:#5cc574">Sign-off</text>
+<path d="M450.0 1314V1353" class="a" marker-end="url(#h)"/>
+<rect x="40.0" y="1396" width="194.5" height="96" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.5" />
+<text x="137.25" y="1427" class="h" text-anchor="middle">DRC</text>
+<text x="137.25" y="1452" class="s" text-anchor="middle">CHIP_F1.gds</text>
+<text x="137.25" y="1473" class="s" text-anchor="middle">DRC runset</text>
+<rect x="248.5" y="1396" width="194.5" height="96" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.5" />
+<text x="345.75" y="1427" class="h" text-anchor="middle">Antenna</text>
+<text x="345.75" y="1452" class="s" text-anchor="middle">CHIP_F1.gds</text>
+<text x="345.75" y="1473" class="s" text-anchor="middle">Antenna runset</text>
+<rect x="457.0" y="1396" width="194.5" height="96" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.5" />
+<text x="554.25" y="1427" class="h" text-anchor="middle">LVS</text>
+<text x="554.25" y="1452" class="s" text-anchor="middle">CHIP_F1.gds</text>
+<text x="554.25" y="1473" class="s" text-anchor="middle">vs. CHIP_pr_lvs.v</text>
+<rect x="665.5" y="1396" width="194.5" height="96" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.5" />
+<text x="762.75" y="1427" class="h" text-anchor="middle">Post-sim</text>
+<text x="762.75" y="1452" class="s" text-anchor="middle">CHIP_pr.v</text>
+<text x="762.75" y="1473" class="s" text-anchor="middle">CHIP_pr.sdf</text>
+</svg>
