@@ -8,27 +8,25 @@
 </picture>
 
 ### 每個步驟需要的檔案
-編號就是 `src/04_APR/script/` 裡腳本的編號，`tcl/` 是 `script/tcl/`。製程檔案的完整路徑在 VII。
+編號就是 `src/04_APR/script/` 裡腳本的編號，`tcl/` 是 `script/tcl/`。製程檔案的完整路徑在 VII。圖上的 Dummy Fill 包含 07、10 和 STA，Sign-off 包含 08 以後的步驟。
 
-| Step | 需要的檔案 | 產出 | 時間 |
-| :--- | :--- | :--- | :---: |
-| SYN Synthesis | RTL, `syn16.tcl`, StdCell / IO / SRAM 的 `.db` | `CHIP_syn.v`, `CHIP_syn.sdc` | |
-| 00 Prepare | `CHIP_syn.v`, `CHIP_syn.sdc`, 製程的 `.db`, `.lef`, `.tf` | `CHIP.v`, `mcmm/CHIP.sdc`, `NDM/` | |
-| 01 Design Setup | `NDM/`, `.tf`, `CHIP.v`, `CHIP.upf`, `.nxtgrd` (worst, best), `mcmm/` | `design_setup` | 01 + 02 約 30 分鐘 |
-| 02 Design Planning | `CHIP.io`, `tcl/` 的 `create_corner_pad`, `create_power_pad`, `macro_app_options`, `place_macros`, `macro_place.txt`, `create_boundary_cells`, `create_tap_cells`, `pns`, `pg_fix` | `die_init`, `before_pns`, `design_planning` | |
-| 03 Placement | `tcl/` 的 `add_tie` | `place_opt`, `placement` | 約 2 小時 |
-| 04 CTS | `tcl/` 的 `cts_setup`, `cts_app_options`, `m2_rail`, `pg_fix`, `pg_bump` | `cts`, `cts_m2`, `cts_pg` | 約 2 小時 |
-| 05 Route | Antenna rule `.tcl`, `tcl/` 的 `route_app_options`, `bump_signal`, `bump_power_pad`, `eco` | `rt_auto`, `ropt1` ~ `ropt8`, `route` | 約 3 小時，手動 ECO 另外約 2 小時 |
-| 06 DFM | `tcl/` 的 `create_fillers`, `signoff_fix`, `add_io_text_adfp` (只在 server 上) | `dfm` | 約 30 分鐘 |
-| 07 Stream Out | GDS layer map, StdCell / IO / SRAM / BondPad 的 GDS | `CHIP.gds` | 約 4 分鐘 |
-| 10 Dummy Fill | `CHIP.gds`, FEOL / BEOL dummy 規則檔, `fix_feol.py`, `merge_fill.py` | `CHIP_F1.gds`, `icv/b1/BEOL.gds` | 約 20 分鐘 |
-| STA Timing with Fill | `icv/b1/BEOL.gds`, `tcl/` 的 `read_fill` | setup, hold 都要 0 違反 | |
-| 08 Write Outputs | 時序乾淨的 block | `CHIP_pr.v`, `CHIP_pr_lvs.v`, `CHIP_pr.sdf` | |
-| DRC, Antenna | `CHIP_F1.gds`, DRC 和 Antenna 規則檔 (`10_fill_drc.sh`) | `icv/d1`, `icv/a1` | 約 20 分鐘 |
-| LVS | `CHIP_F1.gds`, `CHIP_pr_lvs.v`, 各 IP 的 SPICE, LVS 規則檔 (`09_lvs.sh`) | `icv/lvs3`, `icv/lvs4` | |
-| Post-sim | `CHIP_pr.v`, `CHIP_pr.sdf`, 各 IP 的 Verilog model, testbench (`05_POST/`) | 模擬 log | |
-
-時間是這個設計 (32x32 TPU，約 45 萬個 instance、160 顆 SRAM) 跑一次的結果，空白的是沒有記錄。
+| Step | 需要的檔案 | 產出 |
+| :--- | :--- | :--- |
+| SYN Synthesis | RTL, `syn16.tcl`, StdCell / IO / SRAM 的 `.db` | `CHIP_syn.v`, `CHIP_syn.sdc` |
+| 00 Prepare | `CHIP_syn.v`, `CHIP_syn.sdc`, 製程的 `.db`, `.lef`, `.tf` | `CHIP.v`, `mcmm/CHIP.sdc`, `NDM/` |
+| 01 Design Setup | `NDM/`, `.tf`, `CHIP.v`, `CHIP.upf`, `.nxtgrd` (worst, best), `mcmm/` | `design_setup` |
+| 02 Design Planning | `CHIP.io`, `tcl/` 的 `create_corner_pad`, `create_power_pad`, `macro_app_options`, `place_macros`, `macro_place.txt`, `create_boundary_cells`, `create_tap_cells`, `pns`, `pg_fix` | `die_init`, `before_pns`, `design_planning` |
+| 03 Placement | `tcl/` 的 `add_tie` | `place_opt`, `placement` |
+| 04 CTS | `tcl/` 的 `cts_setup`, `cts_app_options`, `m2_rail`, `pg_fix`, `pg_bump` | `cts`, `cts_m2`, `cts_pg` |
+| 05 Route | Antenna rule `.tcl`, `tcl/` 的 `route_app_options`, `bump_signal`, `bump_power_pad`, `eco` | `rt_auto`, `ropt1` ~ `ropt8`, `route` |
+| 06 DFM | `tcl/` 的 `create_fillers`, `signoff_fix`, `add_io_text_adfp` (只在 server 上) | `dfm` |
+| 07 Stream Out | GDS layer map, StdCell / IO / SRAM / BondPad 的 GDS | `CHIP.gds` |
+| 10 Dummy Fill | `CHIP.gds`, FEOL / BEOL dummy 規則檔, `fix_feol.py`, `merge_fill.py` | `CHIP_F1.gds`, `icv/b1/BEOL.gds` |
+| STA Timing with Fill | `icv/b1/BEOL.gds`, `tcl/` 的 `read_fill` | setup, hold 都要 0 違反 |
+| 08 Write Outputs | 時序乾淨的 block | `CHIP_pr.v`, `CHIP_pr_lvs.v`, `CHIP_pr.sdf` |
+| DRC, Antenna | `CHIP_F1.gds`, DRC 和 Antenna 規則檔 (`10_fill_drc.sh`) | `icv/d1`, `icv/a1` |
+| LVS | `CHIP_F1.gds`, `CHIP_pr_lvs.v`, 各 IP 的 SPICE, LVS 規則檔 (`09_lvs.sh`) | `icv/lvs3`, `icv/lvs4` |
+| Post-sim | `CHIP_pr.v`, `CHIP_pr.sdf`, 各 IP 的 Verilog model, testbench (`05_POST/`) | 模擬 log |
 
 > [!NOTE]
 > **為什麼補完 dummy 還要再看一次時序？**

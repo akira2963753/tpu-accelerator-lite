@@ -1,95 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1146" width="800" height="1146" role="img" aria-label="APR flow from synthesis to sign-off">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 184" width="1000" height="184" role="img" aria-label="APR flow">
 <style>
-text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#e6edf3}
-.t{font-size:25px;font-weight:700} .p{font-size:17px;font-weight:700} .h{font-size:18px;font-weight:600} .e{font-size:16px;font-weight:700}
-.n{font-size:15px;font-weight:700;fill:#fff} .rl{font-size:14px;font-weight:700;fill:#ff8a7d}
-.a{fill:none;stroke:#8b96a2;stroke-width:1.7} .r{fill:none;stroke:#ff8a7d;stroke-width:1.9;stroke-dasharray:6 4}
+text{font:600 18px "Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#e6edf3}
+path{fill:none;stroke:#8b96a2;stroke-width:1.8} marker path{fill:#8b96a2;stroke:none}
 </style>
-<defs>
-<marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z" fill="#8b96a2"/></marker>
-<marker id="hr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z" fill="#ff8a7d"/></marker>
-</defs>
-<text x="400" y="38" class="t" text-anchor="middle">APR Flow</text>
-<rect x="20" y="62" width="760" height="160" rx="14" fill="#8b949e" stroke="none" stroke-width="1.6" fill-opacity="0.13"/>
-<text x="44" y="148" class="p" text-anchor="start" style="fill:#9aa5b1">Preparation</text>
-<rect x="250" y="80" width="300" height="50" rx="10" fill="#0d1117" stroke="#9aa5b1" stroke-width="1.6" />
-<rect x="260" y="90" width="48" height="30" rx="15" fill="#5c6773" stroke="none" stroke-width="1.6" />
-<text x="284" y="110.5" class="n" text-anchor="middle">SYN</text>
-<text x="326" y="111.5" class="h" text-anchor="start">Synthesis</text>
-<path d="M400.0 130V150" class="a" marker-end="url(#h)"/>
-<rect x="250" y="154" width="300" height="50" rx="10" fill="#0d1117" stroke="#9aa5b1" stroke-width="1.6" />
-<rect x="260" y="164" width="48" height="30" rx="15" fill="#5c6773" stroke="none" stroke-width="1.6" />
-<text x="284" y="184.5" class="n" text-anchor="middle">00</text>
-<text x="326" y="185.5" class="h" text-anchor="start">Prepare</text>
-<rect x="20" y="238" width="760" height="456" rx="14" fill="#388bfd" stroke="none" stroke-width="1.6" fill-opacity="0.13"/>
-<text x="44" y="472" class="p" text-anchor="start" style="fill:#6cb0f5">ICC2</text>
-<path d="M400.0 204V252" class="a" marker-end="url(#h)"/>
-<rect x="250" y="256" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="266" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="286.5" class="n" text-anchor="middle">01</text>
-<text x="326" y="287.5" class="h" text-anchor="start">Design Setup</text>
-<path d="M400.0 306V326" class="a" marker-end="url(#h)"/>
-<rect x="250" y="330" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="340" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="360.5" class="n" text-anchor="middle">02</text>
-<text x="326" y="361.5" class="h" text-anchor="start">Design Planning</text>
-<path d="M400.0 380V400" class="a" marker-end="url(#h)"/>
-<rect x="250" y="404" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="414" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="434.5" class="n" text-anchor="middle">03</text>
-<text x="326" y="435.5" class="h" text-anchor="start">Placement</text>
-<path d="M400.0 454V474" class="a" marker-end="url(#h)"/>
-<rect x="250" y="478" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="488" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="508.5" class="n" text-anchor="middle">04</text>
-<text x="326" y="509.5" class="h" text-anchor="start">CTS</text>
-<path d="M400.0 528V548" class="a" marker-end="url(#h)"/>
-<rect x="250" y="552" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="562" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="582.5" class="n" text-anchor="middle">05</text>
-<text x="326" y="583.5" class="h" text-anchor="start">Route</text>
-<path d="M400.0 602V622" class="a" marker-end="url(#h)"/>
-<rect x="250" y="626" width="300" height="50" rx="10" fill="#0d1117" stroke="#6cb0f5" stroke-width="1.6" />
-<rect x="260" y="636" width="48" height="30" rx="15" fill="#2a6fb3" stroke="none" stroke-width="1.6" />
-<text x="284" y="656.5" class="n" text-anchor="middle">06</text>
-<text x="326" y="657.5" class="h" text-anchor="start">DFM</text>
-<rect x="20" y="710" width="760" height="308" rx="14" fill="#d29922" stroke="none" stroke-width="1.6" fill-opacity="0.13"/>
-<text x="44" y="859" class="p" text-anchor="start" style="fill:#e0ac3f">Dummy Fill &amp;</text>
-<text x="44" y="881" class="p" text-anchor="start" style="fill:#e0ac3f">Timing Closure</text>
-<path d="M400.0 676V724" class="a" marker-end="url(#h)"/>
-<rect x="250" y="728" width="300" height="50" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.6" />
-<rect x="260" y="738" width="48" height="30" rx="15" fill="#98690f" stroke="none" stroke-width="1.6" />
-<text x="284" y="758.5" class="n" text-anchor="middle">07</text>
-<text x="326" y="759.5" class="h" text-anchor="start">Stream Out</text>
-<path d="M400.0 778V798" class="a" marker-end="url(#h)"/>
-<rect x="250" y="802" width="300" height="50" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.6" />
-<rect x="260" y="812" width="48" height="30" rx="15" fill="#98690f" stroke="none" stroke-width="1.6" />
-<text x="284" y="832.5" class="n" text-anchor="middle">10</text>
-<text x="326" y="833.5" class="h" text-anchor="start">Dummy Fill</text>
-<path d="M400.0 852V872" class="a" marker-end="url(#h)"/>
-<rect x="250" y="876" width="300" height="50" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.6" />
-<rect x="260" y="886" width="48" height="30" rx="15" fill="#98690f" stroke="none" stroke-width="1.6" />
-<text x="284" y="906.5" class="n" text-anchor="middle">STA</text>
-<text x="326" y="907.5" class="h" text-anchor="start">Timing with Fill</text>
-<path d="M400.0 926V946" class="a" marker-end="url(#h)"/>
-<rect x="250" y="950" width="300" height="50" rx="10" fill="#0d1117" stroke="#e0ac3f" stroke-width="1.6" />
-<rect x="260" y="960" width="48" height="30" rx="15" fill="#98690f" stroke="none" stroke-width="1.6" />
-<text x="284" y="980.5" class="n" text-anchor="middle">08</text>
-<text x="326" y="981.5" class="h" text-anchor="start">Write Outputs</text>
-<rect x="612" y="880" width="122" height="42" rx="10" fill="#0d1117" stroke="#ff8a7d" stroke-width="1.6" />
-<text x="673" y="907" class="e" text-anchor="middle" style="fill:#ff8a7d">Manual ECO</text>
-<path d="M550 901.0H608" class="r" marker-end="url(#hr)"/>
-<text x="578" y="893" class="rl" text-anchor="middle">Fail</text>
-<path d="M734 901.0H750Q758 901.0 758 893.0V622.0Q758 614.0 750 614.0H405.0" class="r" marker-end="url(#hr)"/>
-<rect x="20" y="1044" width="760" height="86" rx="14" fill="#3fb950" stroke="none" stroke-width="1.6" fill-opacity="0.13"/>
-<text x="44" y="1093" class="p" text-anchor="start" style="fill:#5cc574">Sign-off</text>
-<path d="M400.0 1000V1041" class="a" marker-end="url(#h)"/>
-<rect x="160" y="1062" width="138.5" height="50" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.6" />
-<text x="229.25" y="1093.5" class="h" text-anchor="middle">DRC</text>
-<rect x="312.5" y="1062" width="138.5" height="50" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.6" />
-<text x="381.75" y="1093.5" class="h" text-anchor="middle">Antenna</text>
-<rect x="465" y="1062" width="138.5" height="50" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.6" />
-<text x="534.25" y="1093.5" class="h" text-anchor="middle">LVS</text>
-<rect x="617.5" y="1062" width="138.5" height="50" rx="10" fill="#0d1117" stroke="#5cc574" stroke-width="1.6" />
-<text x="686.75" y="1093.5" class="h" text-anchor="middle">Post-sim</text>
+<defs><marker id="h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 .8L9 5L0 9.2z"/></marker></defs>
+<rect x="18" y="8" width="164" height="58" rx="10" fill="#9aa5b1" fill-opacity="0.16" stroke="#9aa5b1" stroke-width="1.8"/>
+<text x="100" y="43.5" text-anchor="middle">Synthesis</text>
+<path d="M182 37h32" marker-end="url(#h)"/>
+<rect x="218" y="8" width="164" height="58" rx="10" fill="#9aa5b1" fill-opacity="0.16" stroke="#9aa5b1" stroke-width="1.8"/>
+<text x="300" y="43.5" text-anchor="middle">Prepare</text>
+<path d="M382 37h32" marker-end="url(#h)"/>
+<rect x="418" y="8" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="500" y="43.5" text-anchor="middle">Design Setup</text>
+<path d="M582 37h32" marker-end="url(#h)"/>
+<rect x="618" y="8" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="700" y="43.5" text-anchor="middle">Design Planning</text>
+<path d="M782 37h32" marker-end="url(#h)"/>
+<rect x="818" y="8" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="900" y="43.5" text-anchor="middle">Placement</text>
+<rect x="18" y="118" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="100" y="153.5" text-anchor="middle">CTS</text>
+<path d="M182 147h32" marker-end="url(#h)"/>
+<rect x="218" y="118" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="300" y="153.5" text-anchor="middle">Route</text>
+<path d="M382 147h32" marker-end="url(#h)"/>
+<rect x="418" y="118" width="164" height="58" rx="10" fill="#6cb0f5" fill-opacity="0.16" stroke="#6cb0f5" stroke-width="1.8"/>
+<text x="500" y="153.5" text-anchor="middle">DFM</text>
+<path d="M582 147h32" marker-end="url(#h)"/>
+<rect x="618" y="118" width="164" height="58" rx="10" fill="#e0ac3f" fill-opacity="0.16" stroke="#e0ac3f" stroke-width="1.8"/>
+<text x="700" y="153.5" text-anchor="middle">Dummy Fill</text>
+<path d="M782 147h32" marker-end="url(#h)"/>
+<rect x="818" y="118" width="164" height="58" rx="10" fill="#5cc574" fill-opacity="0.16" stroke="#5cc574" stroke-width="1.8"/>
+<text x="900" y="153.5" text-anchor="middle">Sign-off</text>
+<path d="M900 66V84q0 8 -8 8H108q-8 0 -8 8V114" marker-end="url(#h)"/>
 </svg>
