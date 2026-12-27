@@ -151,12 +151,12 @@ The MLP was also evaluated with the full bit-true hardware model, which adds 4-b
 
 ### Layout
 
-The final layout in IC Compiler II, with routing and metal fill hidden:
+The final layout in IC Compiler II. The power ring and the wires from the signal pads to the bumps are shown. All other routing and the metal fill are hidden.
 
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figure/layout_dark.png">
-  <img src="figure/layout.png" alt="Final chip layout with the unified buffer, weight memory, standard cells, I/O pads, and bumps marked" width="800">
+  <img src="figure/layout.png" alt="Final chip layout with the unified buffer, weight memory, standard cells, I/O pads, power ring, and pad-to-bump wires marked" width="800">
 </picture>
 </div>
 
