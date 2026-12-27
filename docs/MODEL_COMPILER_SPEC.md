@@ -260,7 +260,8 @@ The Host executes operations that are not mapped to the TPU, including:
 
 The reference path starts from FP32 parameters and calibration samples.
 
-1. Quantize weights to symmetric signed INT8.
+1. Quantize weights to signed INT8 by truncation (floor), not rounding. The fixed
+   LSB in the RPE already stands for the average of the dropped bits.
 2. Pass each INT8 weight through the exact WPU Type-2 reduction model.
 3. Quantize activations to signed 4-bit payloads.
 4. Include fixed-LSB reconstruction in the bit-exact arithmetic model.

@@ -6,23 +6,23 @@
     },
     "command": {
       "name": "t00_command.dat",
-      "sha256": "a8e4c95ee393bd2c4303246eb8c08a1bce461f4ce46091acbad32d08e92bc54a"
+      "sha256": "ddf9216a88a533152113c6ce10eaab887d71bfb0c83d8370be9b6c8532318d1d"
     },
     "golden": {
       "name": "t00_golden.dat",
-      "sha256": "80dbabbe5c8ee6e7d64887019ed6dbd8f586e75e2ee9b156de6e7ae20fd5cfa4"
+      "sha256": "0ed96dc1860532a8c8f162febbff1117a96673d150c86e600936db3bfa2fa96d"
     },
     "summary": {
       "name": "suite_summary.txt",
-      "sha256": "c92a9c780e22a82da442da6aad3d6befc49b3a6346028667f3bcb9f9a2da3827"
+      "sha256": "1bdeeb5e6b7a049d6b9707c2386f173dbf7d3b4da4f3994d444e052160a5b4d4"
     },
     "test_suite": {
       "name": "test_suite.svh",
-      "sha256": "b977041633231693aab40387f6c26ae54b08b6c42d023ca3e89dace364da0192"
+      "sha256": "333cce068250355197ca4edef3c7ae0ae6d5559ca2873a31e0c67dea42d20c97"
     },
     "weight": {
       "name": "t00_weight.dat",
-      "sha256": "73809fd000f7ecf617198a12235d9cfa668cb0e5f9f08351837823a297d4b0ce"
+      "sha256": "35a000fa18aa86fd84b771b6bab5c0f54f9b3e9d59ba48745ac28afb27f38373"
     }
   },
   "format": "tpu-workload-v1",
@@ -95,7 +95,7 @@
         24
       ],
       "name": "fc1",
-      "output_scale": 0.18060714453641014,
+      "output_scale": 0.18209657487693903,
       "output_slots": [
         25,
         26,
@@ -114,7 +114,7 @@
         39,
         40
       ],
-      "qmult": 87244,
+      "qmult": 86503,
       "qshift": 30,
       "shape": {
         "K": 784,
@@ -122,43 +122,43 @@
         "N": 512
       },
       "stats": {
-        "accumulator_max": 237185,
-        "accumulator_min": -371596,
-        "accumulator_worst_case_bound": 1750412,
+        "accumulator_max": 229201,
+        "accumulator_min": -382213,
+        "accumulator_worst_case_bound": 1748853,
         "activation": {
           "saturated": 0,
           "total": 401408
         },
         "bias": {
-          "maximum": 1263,
-          "minimum": -1450,
+          "maximum": 1264,
+          "minimum": -1451,
           "saturated": 0,
           "total": 512
         },
         "output": {
-          "maximum": 19,
+          "maximum": 18,
           "minimum": 0,
-          "saturated": 3953,
+          "saturated": 3894,
           "total": 262144
         },
         "requant": {
-          "encoded_factor": 8.125230669975281e-05,
+          "encoded_factor": 8.056219667196274e-05,
           "mode": "scale",
           "payload_mismatch": 1,
           "rank": null,
-          "reconstruction_mse": 0.03772136491449929,
-          "relative_factor_error": 4.205379258595703e-06,
-          "target_factor": 8.125196500442446e-05,
+          "reconstruction_mse": 0.03674472937920903,
+          "relative_factor_error": 1.7982068757086367e-06,
+          "target_factor": 8.056205180472726e-05,
           "total": 262144
         },
         "rtl_output": {
-          "maximum": 19,
+          "maximum": 18,
           "minimum": 0,
-          "saturated": 204,
+          "saturated": 206,
           "total": 16384
         },
         "weight": {
-          "effective_scale": 0.0001574520005392582,
+          "effective_scale": 0.00015740251943653036,
           "raw_scale": 0.001331703165384728,
           "saturated": 0,
           "total": 401408
@@ -179,7 +179,7 @@
           "nt_count": 6
         }
       ],
-      "weight_scale": 0.0001574520005392582,
+      "weight_scale": 0.00015740251943653036,
       "weight_slots": 250,
       "weight_tiles": 400
     },
@@ -188,7 +188,7 @@
       "activation": "relu",
       "command_begin": 1257,
       "command_count": 400,
-      "input_scale": 0.18060714453641014,
+      "input_scale": 0.18209657487693903,
       "input_slots": [
         25,
         26,
@@ -208,7 +208,7 @@
         40
       ],
       "name": "fc2",
-      "output_scale": 0.26555321105287316,
+      "output_scale": 0.2567195477453208,
       "output_slots": [
         0,
         1,
@@ -219,7 +219,7 @@
         6,
         7
       ],
-      "qmult": 109329,
+      "qmult": 114237,
       "qshift": 31,
       "shape": {
         "K": 512,
@@ -227,43 +227,43 @@
         "N": 256
       },
       "stats": {
-        "accumulator_max": 316664,
-        "accumulator_min": -193793,
-        "accumulator_worst_case_bound": 1664743,
+        "accumulator_max": 297098,
+        "accumulator_min": -191247,
+        "accumulator_worst_case_bound": 1652979,
         "activation": {
-          "saturated": 3953,
+          "saturated": 3894,
           "total": 262144
         },
         "bias": {
-          "maximum": 2280,
-          "minimum": -1587,
+          "maximum": 2257,
+          "minimum": -1571,
           "saturated": 0,
           "total": 256
         },
         "output": {
-          "maximum": 16,
+          "maximum": 15,
           "minimum": 0,
-          "saturated": 1661,
+          "saturated": 1656,
           "total": 131072
         },
         "requant": {
-          "encoded_factor": 5.0910282880067825e-05,
+          "encoded_factor": 5.319574847817421e-05,
           "mode": "scale",
-          "payload_mismatch": 0,
+          "payload_mismatch": 3,
           "rank": null,
-          "reconstruction_mse": 0.04560173129017346,
-          "relative_factor_error": 3.7234088619161085e-06,
-          "target_factor": 5.0910472440572075e-05,
+          "reconstruction_mse": 0.04453065957760384,
+          "relative_factor_error": 6.883639011210533e-07,
+          "target_factor": 5.319571186016647e-05,
           "total": 131072
         },
         "rtl_output": {
-          "maximum": 11,
+          "maximum": 12,
           "minimum": 0,
-          "saturated": 50,
+          "saturated": 61,
           "total": 8192
         },
         "weight": {
-          "effective_scale": 0.0001497110146723705,
+          "effective_scale": 0.00014999051025491636,
           "raw_scale": 0.001231092519647493,
           "saturated": 0,
           "total": 131072
@@ -280,7 +280,7 @@
           "nt_count": 8
         }
       ],
-      "weight_scale": 0.0001497110146723705,
+      "weight_scale": 0.00014999051025491636,
       "weight_slots": 128,
       "weight_tiles": 128
     },
@@ -289,7 +289,7 @@
       "activation": "none",
       "command_begin": 1657,
       "command_count": 26,
-      "input_scale": 0.26555321105287316,
+      "input_scale": 0.2567195477453208,
       "input_slots": [
         0,
         1,
@@ -301,11 +301,11 @@
         7
       ],
       "name": "fc3",
-      "output_scale": 0.6124576194496834,
+      "output_scale": 0.596562538363708,
       "output_slots": [
         8
       ],
-      "qmult": 99257,
+      "qmult": 98017,
       "qshift": 31,
       "shape": {
         "K": 256,
@@ -313,52 +313,52 @@
         "N": 10
       },
       "stats": {
-        "accumulator_max": 308443,
-        "accumulator_min": -343160,
-        "accumulator_worst_case_bound": 1203976,
+        "accumulator_max": 295956,
+        "accumulator_min": -335134,
+        "accumulator_worst_case_bound": 1202194,
         "activation": {
-          "saturated": 1661,
+          "saturated": 1656,
           "total": 131072
         },
         "bias": {
-          "maximum": 1202,
-          "minimum": -1149,
+          "maximum": 1244,
+          "minimum": -1190,
           "saturated": 0,
           "total": 10
         },
         "output": {
-          "maximum": 14,
+          "maximum": 13,
           "minimum": -16,
-          "saturated": 601,
+          "saturated": 625,
           "total": 5120
         },
         "requant": {
-          "encoded_factor": 4.6220142394304276e-05,
+          "encoded_factor": 4.564272239804268e-05,
           "mode": "rank",
-          "payload_mismatch": 1534,
+          "payload_mismatch": 1461,
           "rank": {
             "agreement": 511,
-            "base_factor": 2.8855345951304513e-05,
+            "base_factor": 2.896132338761535e-05,
             "candidate_count": 257,
-            "selected_factor": 4.6220142394304276e-05,
-            "tie_rows": 5,
+            "selected_factor": 4.564272239804268e-05,
+            "tie_rows": 4,
             "total": 512
           },
-          "reconstruction_mse": 1.2386056920908306,
-          "relative_factor_error": 0.6017878445229565,
-          "target_factor": 2.8855345951304513e-05,
+          "reconstruction_mse": 1.1044677741645996,
+          "relative_factor_error": 0.5759888381882696,
+          "target_factor": 2.896132338761535e-05,
           "total": 5120
         },
         "rtl_output": {
           "maximum": 12,
           "minimum": -13,
-          "saturated": 36,
+          "saturated": 37,
           "total": 1024
         },
         "weight": {
-          "effective_scale": 0.00019204460396998423,
+          "effective_scale": 0.00019194291806797414,
           "raw_scale": 0.0015524879215270515,
-          "saturated": 0,
+          "saturated": 1,
           "total": 2560
         }
       },
@@ -373,7 +373,7 @@
           "nt_count": 1
         }
       ],
-      "weight_scale": 0.00019204460396998423,
+      "weight_scale": 0.00019194291806797414,
       "weight_slots": 8,
       "weight_tiles": 8
     }

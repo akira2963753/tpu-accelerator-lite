@@ -130,20 +130,22 @@ The Python compiler takes a trained model, quantizes it, splits it into tiles, a
 
 ### Accuracy
 
-The table compares FP32 with the 5-bit weights that the hardware uses, on all 10,000 MNIST test images. Weights are quantized by the project compiler, which scales each layer to the full 8-bit range instead of using Q1.7. This gives smaller rounding errors but fewer MSR-4 weights: 52.0% for the MLP, 35.2% for LeNet, 97.3% for ResNet-18, and 99.2% for AlexNet. Activations stay in floating point.
+The table compares FP32 with the 5-bit weights that the hardware uses, on all 10,000 MNIST test images. Weights are quantized by the project compiler, which scales each layer to the full 8-bit range instead of using Q1.7. Activations stay in floating point.
 
 <div align="center">
 
-| Model | FP32 | 5-bit weights | Weights quantized to 0 |
+| Model | FP32 | 5-bit weights | MSR-4 weights |
 |:---:|:---:|:---:|:---:|
-| MLP | 97.98% | 98.08% | 1.7% |
-| LeNet | 97.97% | 97.70% | 1.2% |
-| ResNet-18 | 99.65% | 66.69% | 75.9% |
-| AlexNet | 99.64% | 31.31% | 91.7% |
+| MLP | 97.98% | 98.07% | 52.0% |
+| LeNet | 97.97% | 97.81% | 35.2% |
+| ResNet-18 | 99.65% | 99.52% | 97.3% |
+| AlexNet | 99.64% | 99.64% | 99.2% |
 
 </div>
 
-MLP and LeNet keep their accuracy. ResNet-18 and AlexNet do not, because most of their weights quantize to 0 and the fixed 1 in the RPE turns each 0 into a small positive value. In the same test with zero weights kept at 0, they reach 99.62% and 99.66%. The current RTL has no path for zero weights.
+All four networks stay within 0.2 points of FP32.
+
+The compiler truncates weights to 8 bits instead of rounding them. The fixed 1 in the RPE stands for the average of the dropped bits [4], so rounding first would shift every weight up by about half an LSB. With rounding, ResNet-18 falls to 66.69% and AlexNet to 31.31%, because most of their weights are close to 0.
 
 The MLP was also evaluated with the full bit-true hardware model, which adds 4-bit activations, integer requantization, and accumulator widths. It reaches **97.46%**, 0.52 points below FP32.
 
@@ -232,7 +234,7 @@ tpu-accelerator-lite/
 
 ## Limitations
 
-- A weight of 0 cannot be represented, so networks with many zero weights lose accuracy. See [Accuracy](#accuracy).
+- Only the MLP has been evaluated with the full bit-true model. The results for the other networks use floating-point activations. See [Accuracy](#accuracy).
 - The design is an academic project and has not been fabricated.
 - One 32 × 32 × 32 `GEMM` tile takes 105 cycles, so the array reaches about 30% of its peak throughput during `GEMM`.
 - The 8-bit host bus needs 1,024 beats to load one weight tile, about ten times the length of a `GEMM` tile, so performance depends on how often loaded tiles are reused.

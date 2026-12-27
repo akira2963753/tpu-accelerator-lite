@@ -212,7 +212,9 @@ def quantize_weight(weight):
     weight = np.asarray(weight, dtype=np.float64)
     peak = float(np.max(np.abs(weight))) if weight.size else 0.0
     raw_scale = peak / 127.0 if peak > 0.0 else 1.0
-    unbounded = round_half_up(weight / raw_scale)
+    # The hardware drops the low bits and fixes the LSB to 1, which stands for the
+    # mean of the dropped part. Rounding here would add half an LSB to every weight.
+    unbounded = np.floor(weight / raw_scale)
     clipped = np.clip(unbounded, -127, 127).astype(np.int64)
     raw = (clipped & 0xFF).astype(np.uint8)
     effective = effective_weight_np(raw).astype(np.float64)
@@ -224,7 +226,7 @@ def quantize_weight(weight):
     stats = {
         "raw_scale": raw_scale,
         "effective_scale": scale,
-        "saturated": int(np.count_nonzero(np.abs(unbounded) > 127)),
+        "saturated": int(np.count_nonzero(unbounded != clipped)),
         "total": int(weight.size),
     }
     return raw, scale, stats

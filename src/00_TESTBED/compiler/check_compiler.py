@@ -283,6 +283,15 @@ def check_conv_flow(root, checks):
     checks.append(("Conv2D workload bundle replay", True))
 
 
+def check_weight_bias():
+    """Weights near zero must stay unbiased after the WPU fixes the LSB to 1."""
+    weight = np.random.default_rng(0).normal(0.0, 0.7, 20000)
+    weight[0] = 127.0
+    raw, _, stats = compiler.quantize_weight(weight)
+    effective = compiler.effective_weight_np(raw) / 8.0 * stats["raw_scale"]
+    return abs(float(np.mean(effective - weight))) < 0.05
+
+
 def check_manifest(manifest):
     assert len(manifest["layers"]) == 3
     assert [layer["tiles"]["KT"] for layer in manifest["layers"]] == [25, 16, 8]
@@ -432,6 +441,7 @@ def main():
         ))
 
         check_conv_flow(root, checks)
+        checks.append(("unbiased Type-2 weights", check_weight_bias()))
 
     print("TPU model compiler self-check")
     for name, passed in checks:

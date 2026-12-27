@@ -115,12 +115,10 @@ def fake_weight(weight, mode):
 
     raw, effective_scale, stats = compiler.quantize_weight(weight)
     if mode == "int8":
-        signed_raw = np.where(
-            raw.astype(np.int64) >= 128,
-            raw.astype(np.int64) - 256,
-            raw.astype(np.int64),
-        )
-        return signed_raw.astype(np.float64) * stats["raw_scale"]
+        # Plain INT8 baseline: round to nearest, without the fixed LSB.
+        return compiler.round_half_up(
+            weight / stats["raw_scale"]
+        ) * stats["raw_scale"]
     if mode == "type2":
         return compiler.effective_weight_np(
             raw
