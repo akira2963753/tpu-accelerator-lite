@@ -164,12 +164,16 @@ Setup and hold at 1 GHz are covered by static timing analysis, not by simulation
 
 ### Physical Implementation
 
+The final layout in IC Compiler II, with routing and metal fill hidden:
+
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apr/figs/floorplan_dark.svg">
-  <img src="apr/figs/floorplan.svg" alt="Floorplan with 160 SRAM macros, standard cells, power rings, and I/O pads" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="figure/layout_dark.png">
+  <img src="figure/layout.png" alt="Final chip layout with the unified buffer, weight memory, standard cells, I/O pads, and bumps marked" width="800">
 </picture>
 </div>
+
+Timing is measured in IC Compiler II with dummy metal fill included. DRC and LVS are run in IC Validator.
 
 <div align="center">
 
@@ -187,8 +191,6 @@ Setup and hold at 1 GHz are covered by static timing analysis, not by simulation
 | IR drop | VDD 5.5 mV, VSS 7.4 mV |
 
 </div>
-
-Timing is measured in IC Compiler II with dummy metal fill included. DRC and LVS are run in IC Validator.
 
 LVS treats standard cells, SRAMs, and pads as black boxes. The direct run reports `FAIL` because the well pins `VPP` / `VBB` and one unused pad pin (`PUDELAY`) are not recognized in the layout. With these pins excluded, it passes, so well connections are not verified by LVS.
 
