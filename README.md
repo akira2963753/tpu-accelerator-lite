@@ -278,7 +278,7 @@ tpu-accelerator-lite/
 
 [3] M. E. Elbtity, P. S. Chandarana, B. Reidy, J. K. Eshraghian, and R. Zand, "APTPU: Approximate Computing Based Tensor Processing Unit," *IEEE Trans. Circuits Syst. I*, vol. 69, no. 12, pp. 5135–5144, Dec. 2022.
 
-[4] S.-K. Lu and Y.-X. Huang, "[Weight-Aware and Reduced-Precision Architecture Designs for Low-Cost AI Accelerators](https://hdl.handle.net/11296/zs6qk8)," Master's thesis, National Taiwan University of Science and Technology, pp. 42–45, 2024.
+[4] S.-K. Lu, Y.-X. Huang, M.-H. Lin, and C.-H. Hsiao, "[Weight-Aware and Reduced-Precision Architecture Designs for Low-Cost AI Accelerators](docs/TJCAS2025Poster.pdf)," poster, *Taiwan and Japan Conference on Circuits and Systems (TJCAS)*, 2025.
 
 [5] A. Samajdar, Y. Zhu, P. Whatmough, M. Mattina, and T. Krishna, "SCALE-Sim: Systolic CNN Accelerator Simulator," arXiv preprint arXiv:1811.02883, 2018.
 
