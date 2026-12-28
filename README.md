@@ -134,7 +134,7 @@ The table compares FP32 with the 5-bit weights that the hardware uses, on all 10
 
 <div align="center">
 
-| Model | FP32 | 5-bit weights | MSR-4 weights |
+| Model | FP32 | 5-bit weights (ours) | MSR-4 weights |
 |:---:|:---:|:---:|:---:|
 | MLP | 97.98% | 98.07% | 52.0% |
 | LeNet | 97.97% | 97.81% | 35.2% |
