@@ -149,7 +149,7 @@ The compiler truncates weights to 8 bits instead of rounding them. The fixed 1 i
 
 The MLP was also evaluated with the full bit-true hardware model, which adds 4-bit activations, integer requantization, and accumulator widths. It reaches **97.46%**, 0.52 points below FP32.
 
-### Layout
+### Layout (Illustration)
 
 The final layout in IC Compiler II. The power ring and the wires from the signal pads to the bumps are shown. All other routing and the metal fill are hidden.
 
